@@ -11,7 +11,7 @@ npx lint-staged
 
 # Verify the project builds whenever source files are staged.
 if git diff --cached --name-only | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs|svelte|vue)$'; then
-  npm run build
+  npm run build --if-present
 fi
 
 # Run module-doctor and block the commit on any error-severity findings.

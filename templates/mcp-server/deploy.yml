@@ -1,0 +1,29 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Older main commit to roll back to (full hash). Leave empty to deploy main."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    if: ${{ !inputs.sha }}
+    uses: FutureHax/github-workflows/.github/workflows/mcp-server-ci.yml@main
+    secrets: inherit
+
+  deploy:
+    needs: ci
+    # A rollback skips CI, so a broken main cannot block it.
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || (inputs.sha && needs.ci.result == 'skipped')) }}
+    uses: FutureHax/github-workflows/.github/workflows/mcp-server-deploy.yml@main
+    with:
+      server: __SERVER_NAME__
+      sha: ${{ inputs.sha }}

@@ -28,6 +28,7 @@ Or use the automated migration script:
 | `lint-staged/` | lint-staged configs (full with gitleaks, minimal, Node base)                             |
 | `husky/`       | Pre-commit and commit-msg hook scripts with CI skip                                      |
 | `taskfile/`    | Taskfile.yml includes for common tasks                                                   |
+| `mcp/`         | Deploy, health check and MCPProxy refresh for MCP servers; Obsidian vault sync           |
 | `release/`     | Build scripts, Foundry semantic-release plugin, install scripts, Patreon patron injector |
 | `releaserc/`   | semantic-release config factories                                                        |
 | `rules/`       | Baseline Cursor rules per project type (e.g. `next-app/`)                                |
@@ -51,6 +52,15 @@ Extended globals + REFERENCE directory ignores for content/adventure modules.
 ### `node-base`
 
 Generic Node.js project without Foundry globals.
+
+### `mcp-server`
+
+Node.js MCP server that deploys when `main` changes. Uses the `node-base` configs and adds:
+
+- `taskfile/mcp-server.yml`: the `node-base` tasks plus `deploy:status` and `deploy:rollback SHA=<commit>`
+- `templates/mcp-server/`: CI, Deploy and shared-tooling bump workflows, which call the reusable ones in `github-workflows`
+
+`scripts/migrate-project.sh <repo> mcp-server` sets all of this up. See [MCP deploys](#mcp-deploys).
 
 ### `next-app`
 
@@ -175,6 +185,25 @@ tasks:
   "prettier": "./.shared-tooling/prettier/base.json"
 }
 ```
+
+## MCP deploys
+
+A push to `main` runs CI on a GitHub runner. If it passes, a self-hosted runner on the server calls one of these scripts. They are installed on the servers, so changing them here needs a reinstall there.
+
+| Script               | What it does                                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcp/mcp-deploy.sh`  | Checks out one commit from `main`, installs dependencies if they changed, restarts and health-checks. Restores the previous commit on failure |
+| `mcp/mcp-smoke.mjs`  | The health check: a real MCP handshake that must return at least one tool                                                                     |
+| `mcp/mcp-refresh.sh` | Runs on the MCPProxy host. Reconnects one allowed upstream and approves its held tools                                                        |
+| `mcp/vault-sync.sh`  | Fast-forwards one Obsidian vault and leaves local edits in place                                                                              |
+
+`mcp-deploy` refuses to run if tracked files were edited on the server, if the commit is not on `main`, or if it is older than the live one (use `--rollback`). It never resets or cleans a checkout, and it does not install systemd unit changes.
+
+Vault repos need only `templates/vault-sync.yml`, copied to `.github/workflows/` with the vault name filled in.
+
+Servers are listed in `servers.conf`; see `mcp/servers.conf.example`. Real hostnames and paths stay in the private `github-workflows` repo because this one is public.
+
+Run the tests with `node --test mcp/*.test.cjs`.
 
 ## Patreon Patron Injection (Foundry modules)
 

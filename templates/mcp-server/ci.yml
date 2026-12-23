@@ -1,0 +1,13 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: FutureHax/github-workflows/.github/workflows/mcp-server-ci.yml@main
+    secrets: inherit

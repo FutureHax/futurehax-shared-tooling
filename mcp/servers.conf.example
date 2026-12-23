@@ -1,0 +1,3 @@
+# Installed as /etc/mcp-deploy/servers.conf. Eight columns; use - for "none".
+# name        checkout              systemd unit  port  MCPProxy upstream  node folder     bearer token file  user unit to wait for
+example-mcp   /srv/mcp/example-mcp  example-mcp   4200  example            /usr/bin        -                  -
