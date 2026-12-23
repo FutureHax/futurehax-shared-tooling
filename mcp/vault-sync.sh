@@ -23,7 +23,8 @@ VAULT="${1:-}"
 DIR="$(awk -v name="${VAULT}" '$1 == name { print $2; exit }' "${CONF}")"
 [[ -n "${DIR}" ]] || fail "${VAULT} is not listed in ${CONF}"
 [[ -d "${DIR}/.git" ]] || fail "${DIR} is not a git checkout"
-export GIT_TERMINAL_PROMPT=0 LC_ALL=C
+# sudo resets PATH, and git-lfs may be installed only for this user.
+export PATH="${HOME}/.local/bin:${PATH}" GIT_TERMINAL_PROMPT=0 LC_ALL=C
 
 mkdir -p "${STATE_DIR}"
 exec 9>"${STATE_DIR}/${VAULT}.lock"

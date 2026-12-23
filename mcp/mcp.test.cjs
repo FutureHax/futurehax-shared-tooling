@@ -285,6 +285,7 @@ describe("vault-sync", () => {
           encoding: "utf8",
           env: {
             ...process.env,
+            HOME: path.join(root, "home"),
             VAULT_SYNC_CONF: conf,
             VAULT_SYNC_STATE: path.join(root, "state"),
             VAULT_SYNC_RETRY_DELAYS: "0 0",
@@ -321,6 +322,21 @@ describe("vault-sync", () => {
     commit(f.origin, { "workspace.json": "from the repo" }, "track workspace");
     assert.equal(f.run().status, 1);
     assert.equal(f.read("workspace.json"), "local");
+  });
+
+  it("finds filters such as git-lfs in ~/.local/bin", () => {
+    const f = vaultFixture();
+    const filter = path.join(f.root, "home/.local/bin/vault-filter");
+    write(filter, "#!/bin/sh\nexec tr a-z A-Z\n");
+    fs.chmodSync(filter, 0o755);
+    git(f.checkout, "config", "filter.demo.smudge", "vault-filter");
+    git(f.checkout, "config", "filter.demo.required", "true");
+    commit(f.origin, { ".gitattributes": "*.bin filter=demo\n" }, "attributes");
+    assert.equal(f.run().status, 0);
+    commit(f.origin, { "map.bin": "big" }, "large file");
+    const result = f.run();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(f.read("map.bin"), "BIG");
   });
 
   it("retries network errors, then fails", () => {
