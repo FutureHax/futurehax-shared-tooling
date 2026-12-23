@@ -41,5 +41,8 @@ jobs:
       - name: Run release tooling unit tests
         run: node --test release/*.test.cjs mcp/*.test.cjs
 
+      - name: Validate fleet manifest
+        run: node --test fleet/*.test.cjs
+
       - name: Lint MCP shell scripts
         run: shellcheck mcp/*.sh
