@@ -1,3 +1,16 @@
+## What's New in v1.5.1
+
+Internal improvements and stability fixes.
+
+---
+
+## [1.5.1](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.5.0...v1.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **mcp:** let vault-sync find git-lfs in ~/.local/bin ([#12](https://github.com/FutureHax/futurehax-shared-tooling/issues/12)) ([4616b48](https://github.com/FutureHax/futurehax-shared-tooling/commit/4616b48f7d20b7fd88289c11a116cc7cd15ed29d))
+
 ## What's New in v1.5.0
 
 - Added the new mcp-server project type along with deployment scripts for easier project management.
