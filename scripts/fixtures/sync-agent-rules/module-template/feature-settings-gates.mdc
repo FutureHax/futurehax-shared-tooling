@@ -1,0 +1,44 @@
+---
+description: Require toggleable Foundry module features to be controlled by native settings with live change handling
+globs: ["foundry_vtt/**/*.{js,mjs,ts,mts,svelte}", "src/**/*.{js,mjs,ts,mts,svelte}", "docs/SPEC.md"]
+alwaysApply: false
+---
+
+# Feature Settings Gates
+
+When adding or changing a toggleable module feature, gate that feature with its own native Foundry setting.
+
+## Requirements
+
+- Do not add a root-level "enable this module" setting unless preserving an already-shipped compatibility path.
+- Register each optional feature with `game.settings.register(moduleId, key, definition)`.
+- Use `config: true` for user-facing feature toggles so they appear in Foundry's module settings UI.
+- `config: false` settings are allowed for caches or internal state, but they are not valid feature gates.
+- Keep setting keys, defaults, scope, labels, and hints centralized in the module's existing settings file or settings helper.
+- Prefer a `getModuleSettings()` or equivalent snapshot helper over scattered `game.settings.get(...)` calls in feature/UI code.
+- Add `onChange` to settings that affect rendered UI, hooks, subscriptions, integrations, or active scene state.
+- If a setting only takes effect on the next natural Foundry event, document that behavior in code or `docs/SPEC.md`.
+- Update the `docs/SPEC.md` Settings section whenever registered setting keys, defaults, scopes, or behavior change.
+
+## Listener Pattern
+
+Follow the naval combat overlay style for live UI updates: define the settings centrally, keep a set of keys that need refresh behavior, clone the setting definition during registration, and attach the injected listener.
+
+```js
+const SETTINGS_THAT_REFRESH_UI = new Set([
+  SETTINGS.enableCombatTrackerShipControls,
+  SETTINGS.enableBoardingControls,
+  SETTINGS.enableActorSheetFireArcControls,
+]);
+
+export function registerSettings(settings = game.settings, options = {}) {
+  const onSettingsChanged = options.onSettingsChanged;
+  for (const [key, definition] of Object.entries(SETTING_DEFINITIONS)) {
+    const settingDefinition = { ...definition };
+    if (SETTINGS_THAT_REFRESH_UI.has(key) && typeof onSettingsChanged === "function") {
+      settingDefinition.onChange = onSettingsChanged;
+    }
+    settings.register(moduleId, key, settingDefinition);
+  }
+}
+```

@@ -1,0 +1,16 @@
+---
+description: Use the shared MCP proxy instead of spawning per-project MCP servers
+alwaysApply: true
+---
+
+# MCP proxy
+
+This workspace connects to a shared MCP proxy. Cursor only sees the proxy's built-in tools, not every upstream schema.
+
+## How to call tools
+
+1. `retrieve_tools` with a short keyword query (`limit` 3-8).
+2. `describe_tool` for the ids you will use.
+3. Call as `server:tool` with `CallMcpTool` on the `user-mcpproxy` server.
+
+Do not put the proxy API key in chat, commits, or new config files.

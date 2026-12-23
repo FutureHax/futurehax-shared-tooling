@@ -20,21 +20,21 @@ Or use the automated migration script:
 
 ## What's Included
 
-| Directory      | Purpose                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| `eslint/`      | ESLint flat configs (Foundry module, extended, Node base, TypeScript)                    |
-| `commitlint/`  | Commitlint presets (Foundry module with `tweak` type, generic base)                      |
-| `prettier/`    | Prettier config (`printWidth: 120`)                                                      |
-| `lint-staged/` | lint-staged configs (full, minimal, Node base)                                           |
-| `husky/`       | Pre-commit and commit-msg hook scripts with CI skip                                      |
-| `secrets/`     | Secret scanning: pinned gitleaks, shared rules, one script for hook, CI and sweep        |
-| `taskfile/`    | Taskfile.yml includes for common tasks                                                   |
-| `mcp/`         | Deploy, health check and MCPProxy refresh for MCP servers; Obsidian vault sync           |
-| `release/`     | Build scripts, Foundry semantic-release plugin, install scripts, Patreon patron injector |
-| `releaserc/`   | semantic-release config factories                                                        |
-| `rules/`       | Baseline Cursor rules per project type (e.g. `next-app/`)                                |
-| `skills/`      | Baseline agent skills per project type (e.g. `next-app/`)                                |
-| `scripts/`     | Migration and setup utilities                                                            |
+| Directory      | Purpose                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `eslint/`      | ESLint flat configs (Foundry module, extended, Node base, TypeScript)                                     |
+| `commitlint/`  | Commitlint presets (Foundry module with `tweak` type, generic base)                                       |
+| `prettier/`    | Prettier config (`printWidth: 120`)                                                                       |
+| `lint-staged/` | lint-staged configs (full, minimal, Node base)                                                            |
+| `husky/`       | Pre-commit and commit-msg hook scripts with CI skip                                                       |
+| `secrets/`     | Secret scanning: pinned gitleaks, shared rules, one script for hook, CI and sweep                         |
+| `taskfile/`    | Taskfile.yml includes for common tasks                                                                    |
+| `mcp/`         | Deploy, health check and MCPProxy refresh for MCP servers; Obsidian vault sync                            |
+| `release/`     | Build scripts, Foundry semantic-release plugin, install scripts, Patreon patron injector                  |
+| `releaserc/`   | semantic-release config factories                                                                         |
+| `rules/`       | Baseline Cursor rules per project type (e.g. `next-app/`)                                                 |
+| `skills/`      | Baseline agent skills per project type (e.g. `next-app/`)                                                 |
+| `scripts/`     | Migration and setup utilities, the [doctor library](#doctor-library), and [agent rule sync](#agent-rules) |
 
 ## Secret scanning
 
@@ -306,6 +306,95 @@ The script looks for `<!-- PATRONS_START -->...<!-- PATRONS_END -->` in journal 
 ### Zero active patrons safety
 
 If the API returns 0 active patrons (possible API hiccup), the script exits 0 with a warning and does **not** overwrite the existing list.
+
+## Doctor library
+
+`scripts/doctor-lib.sh` holds what the bash `doctor` scripts in the templates share (`wear-watchface-template`, `wear-watchface-template-digital`, `runelite-plugin-template` and repos scaffolded from them). Those scripts check the local toolchain, so they stay bash. Source the library, do not run it. It needs bash 4.1 or newer and sets no shell options.
+
+```bash
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+. .shared-tooling/scripts/doctor-lib.sh
+
+doctor_begin "My doctor" "$@"
+set -- ${DOCTOR_ARGS[@]+"${DOCTOR_ARGS[@]}"} # "$@" without --json
+
+doctor_detect_jdk
+doctor_check_jdk 17
+doctor_check_gradle_wrapper
+doctor_check_node 20
+if [[ -f settings.gradle.kts ]]; then
+	pass project.settings "settings.gradle.kts present"
+else
+	fail project.settings "settings.gradle.kts missing"
+fi
+doctor_finish
+```
+
+| Function                                       | What it does                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `doctor_begin <title> [args...]`               | Prints the title and takes `--json` out of the arguments. The rest land in `DOCTOR_ARGS`.                                     |
+| `pass <id> <message> [description] [severity]` | Records a passed check. `severity` is what the check would report on failure (default `error`).                               |
+| `fail <id> <message> [description]`            | Records a failure (severity `error`).                                                                                         |
+| `warn <id> <message> [description]`            | Records a warning.                                                                                                            |
+| `info <id> <message> [description]`            | Records a note.                                                                                                               |
+| `doctor_detect_jdk`                            | Points `JAVA_HOME` at the JDK of the installed `javac` when `JAVA_HOME` is unset or has no compiler. Records nothing.         |
+| `doctor_check_jdk <min> [--runtime] [id]`      | Fails unless `javac` is at least `<min>`. With `--runtime` the `java` on `PATH` must meet it too. Default id `toolchain.jdk`. |
+| `doctor_check_gradle_wrapper [id]`             | Fails unless `gradlew` is executable and the wrapper jar and properties exist. Default id `toolchain.gradle-wrapper`.         |
+| `doctor_check_node <min> [id]`                 | Fails unless Node's major version is at least `<min>`. Default id `toolchain.node`.                                           |
+| `doctor_finish`                                | Prints the summary and exits: 1 when any check failed, otherwise 0. Warnings and notes do not fail the run.                   |
+
+`description` defaults to the message. The counters are `DOCTOR_FAILURES`, `DOCTOR_WARNINGS`, `DOCTOR_INFOS` and `DOCTOR_PASSED`. The `doctor_check_*` functions return non-zero when they record a failure, so a script can skip checks that depend on them.
+
+With `--json` (or `DOCTOR_JSON=1`) everything human-readable goes to stderr, including the output of commands the script runs, and `doctor_finish` prints one report on stdout. It has the `RepoReport` shape of the FutureHax doctor CLIs. `repoPath` is the directory the library was sourced from; set `DOCTOR_ROOT` to change it.
+
+```json
+{
+  "repoPath": "/path/to/repo",
+  "generatedAt": "2026-12-22T10:00:00Z",
+  "results": [
+    {
+      "id": "toolchain.jdk",
+      "description": "JDK 17 or newer with javac",
+      "severity": "error",
+      "passed": true,
+      "message": "JDK 21 at /usr/lib/jvm/java-21"
+    }
+  ],
+  "summary": { "errors": 0, "warnings": 0, "infos": 0, "passed": 1 }
+}
+```
+
+`summary.passed` counts passed checks. The other three count the checks that did not pass, by severity.
+
+A template that must also work without the submodule sources the library when `.shared-tooling/scripts/doctor-lib.sh` exists and otherwise defines the functions it calls inline, with the same arguments.
+
+## Agent rules
+
+`scripts/sync-agent-rules.mjs` generates Claude Code rules from Cursor rules, so a repo keeps one source. Claude Code does not read `.cursor/rules`.
+
+```bash
+node .shared-tooling/scripts/sync-agent-rules.mjs          # this repo
+node .shared-tooling/scripts/sync-agent-rules.mjs ../other # another repo
+node .shared-tooling/scripts/sync-agent-rules.mjs --check  # exit 1 if anything would change
+```
+
+For each `.cursor/rules/<name>.mdc` it writes `.claude/rules/<name>.md`:
+
+- The body is copied byte for byte. Lines that only make sense in Cursor (a `CallMcpTool` call, for example) are not removed, because the script cannot tell them from wanted text.
+- `description` is kept as written. Claude Code ignores it; it is there for people.
+- `globs` becomes `paths`, a YAML list of quoted patterns. Flow arrays, block lists, single patterns and comma-separated strings are all read.
+- `alwaysApply` is dropped. A rule with `alwaysApply: true` gets no `paths`, even if it has `globs`, so Claude Code loads it in every session.
+- A rule with `alwaysApply: false` and no `globs` also gets no `paths`. Cursor loads such a rule only when its description fits the task; Claude Code has no equivalent and loads it in every session.
+
+Generated files start with a `# Generated from .cursor/rules/<name>.mdc` comment in their frontmatter. Edit the `.mdc` and run the script again.
+
+- Running it twice changes nothing.
+- It never writes under `.cursor`.
+- A generated file whose `.mdc` is gone is deleted.
+- A `.claude/rules` file without the comment is hand-written. The script leaves it alone and says so; `--force` overwrites it. `--check` does not fail on it.
+- `--check` writes nothing and exits 1 when a file is missing, out of date or stale. `--quiet` prints only problems.
 
 ## Updating
 

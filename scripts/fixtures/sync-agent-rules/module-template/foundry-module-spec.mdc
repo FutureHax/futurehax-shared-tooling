@@ -1,0 +1,61 @@
+---
+description: Every Foundry module repo must keep docs/SPEC.md current. Read it before behavior changes and update it in the same change.
+globs: ["**/*"]
+alwaysApply: true
+---
+
+## docs/SPEC.md is the source of truth
+
+Every FutureHax Foundry module repo (and every repo scaffolded from `Foundry-Module-Template`) MUST keep `docs/SPEC.md` accurate and current.
+
+### Required reading
+
+Before making **any** non-trivial change to module behavior, public API, settings, compatibility ranges, or dependencies:
+
+1. Read the full `docs/SPEC.md`.
+2. Confirm that what you are about to change is reflected in the spec, OR that the spec needs to change first.
+
+### Required writing
+
+A pull request that touches behavior MUST also touch `docs/SPEC.md` if any of the following apply:
+
+- A new user flow, hook, or system API consumption is added or removed.
+- A public API surface (`game.modules.get(<id>).api`) is added, removed, or signature-changed.
+- A registered setting is added, removed, or its scope/default changes.
+- The `requires` block in `foundry_vtt/module.json` changes.
+- The Foundry or Pirate Borg system compatibility range changes.
+- An item in "Open questions" is resolved (move it to "Technical design", "Acceptance criteria", or delete it).
+- An item in "Acceptance criteria" becomes verifiable (mark it checked) or no longer applies (remove it).
+
+### Required canonical sections
+
+`docs/SPEC.md` must always contain these top-level sections, in order:
+
+1. Overview & user value
+2. Scope (in / out)
+3. User flows
+4. Technical design
+5. Module dependencies
+6. Compatibility
+7. Settings
+8. Open questions
+9. Acceptance criteria
+10. Out of scope / future work
+
+Plus appendices:
+
+- Appendix A — References
+- Appendix B — Spec change log (newest entry first)
+
+### Spec change log
+
+Every meaningful edit to `docs/SPEC.md` adds a one-line entry to Appendix B with the date and a short summary. Skipping this entry is a review blocker.
+
+### Authoring guidance
+
+The global Cursor skill `~/.cursor/skills/writing-foundry-module-spec/SKILL.md` walks through how to fill in each section. Use it when bootstrapping a new module's spec or doing a major rewrite.
+
+### Out of scope for this rule
+
+- Markdown style is not enforced by this rule (other rules cover prose style).
+- Spec content for non-Foundry FutureHax projects (CLIs, web apps) may follow this convention for consistency but is not strictly required by this rule.

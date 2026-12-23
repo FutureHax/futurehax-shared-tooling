@@ -1,0 +1,14 @@
+---
+description: >-
+  Base size and figure height every mini must meet
+  before it is called done
+globs:
+  - "assets/minis/**/*.stl"
+  - assets/minis/**/scale.json
+alwaysApply: false
+---
+
+# Mini scale
+
+- 28 mm is the default medium base.
+- Never overwrite an existing STL.
