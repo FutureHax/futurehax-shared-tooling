@@ -1,0 +1,24 @@
+---
+description: Conventional commit scopes for this Foundry template
+globs: ["*.js", "*.mjs", "*.cjs", "*.json", "*.md", "*.yml", "*.yaml"]
+alwaysApply: false
+---
+
+## Commit Format
+
+Use conventional commits with required scopes:
+
+`type(scope): description`
+
+## Recommended Scopes
+
+- `foundry` module runtime behavior
+- `ui` sheets, dialogs, templates, styles
+- `release` semantic-release and artifact pipeline
+- `ci` GitHub Actions and automation
+- `build` packaging/tooling tasks
+- `deps` dependency updates
+- `test` tests and mocks
+- `docs` README/setup/process docs
+- `devcontainer` container and local setup
+- `assets` compendium/media content paths

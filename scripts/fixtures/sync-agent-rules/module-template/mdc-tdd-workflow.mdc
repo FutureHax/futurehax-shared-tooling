@@ -1,0 +1,26 @@
+---
+description: Enforce test-driven development for non-trivial changes
+alwaysApply: true
+---
+
+## TDD Workflow
+
+Use Red-Green-Refactor for non-trivial work:
+1. **Red**: write a focused failing test first.
+2. **Green**: implement the minimum code needed to pass.
+3. **Refactor**: improve structure while keeping tests green.
+
+## Apply TDD When
+- Adding new runtime behavior or utilities
+- Fixing bugs (start by reproducing with a failing test)
+- Refactoring logic with behavioral impact
+
+## TDD Can Be Skipped When
+- Purely non-behavioral config/doc updates
+- Temporary throwaway spikes
+
+## Test Quality
+- Test behavior, not implementation details
+- Prefer small, independent tests
+- Use descriptive sentence-style names
+- Mock external systems; avoid real network calls

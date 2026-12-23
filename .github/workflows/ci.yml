@@ -39,7 +39,7 @@ jobs:
           echo "All key config files present"
 
       - name: Run release tooling unit tests
-        run: node --test release/*.test.cjs mcp/*.test.cjs
+        run: node --test release/*.test.cjs mcp/*.test.cjs scripts/*.test.cjs scripts/*.test.mjs
 
-      - name: Lint MCP shell scripts
-        run: shellcheck mcp/*.sh
+      - name: Lint MCP shell scripts and the doctor library
+        run: shellcheck mcp/*.sh scripts/doctor-lib.sh

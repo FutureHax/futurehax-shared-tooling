@@ -1,0 +1,14 @@
+---
+description: Efficient, safe use of the `battlemap` server for dressing, editing, rendering, and saving maps
+alwaysApply: false
+---
+
+# Battlemap tools
+
+- Take a screenshot before and after each batch of edits.
+- Save to a new file; never overwrite the source map.
+
+| Step | Tool |
+|---|---|
+| Inspect | `get_scene_info` |
+| Save | `save_map` |
