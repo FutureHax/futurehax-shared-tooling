@@ -1,3 +1,16 @@
+## What's New in v1.6.1
+
+- Fixed false alarm issues related to four classes of secrets, improving accuracy during gameplay.
+
+---
+
+## [1.6.1](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.6.0...v1.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **secrets:** stop four classes of false alarm found by the first fleet sweep ([#16](https://github.com/FutureHax/futurehax-shared-tooling/issues/16)) ([3ae43b3](https://github.com/FutureHax/futurehax-shared-tooling/commit/3ae43b3c01b61f4dafd0183c819d02a7afb0df40))
+
 ## What's New in v1.6.0
 
 Internal improvements and stability fixes.
