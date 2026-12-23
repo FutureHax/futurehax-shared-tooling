@@ -234,6 +234,99 @@ test("refuses to write when .claude/rules resolves into .cursor", (t) => {
   assert.deepEqual(snapshot(path.join(repo, ".cursor")), cursorBefore);
 });
 
+test("refuses to write through a dangling symlink that points into .cursor", (t) => {
+  const repo = makeRepo(t, "module-template");
+  const cursorBefore = snapshot(path.join(repo, ".cursor"));
+  const [name] = Object.keys(cursorBefore).map((file) => path.basename(file, ".mdc"));
+  fs.mkdirSync(path.join(repo, ".claude", "rules"), { recursive: true });
+  fs.symlinkSync(path.join(repo, ".cursor", "planted.md"), path.join(repo, ".claude", "rules", `${name}.md`));
+
+  assert.throws(() => syncRules({ repo }), /Refusing to write under \.cursor/);
+  assert.deepEqual(snapshot(path.join(repo, ".cursor")), cursorBefore);
+});
+
+test("refuses to write when .claude/rules is a dangling symlink into .cursor", (t) => {
+  const repo = makeRepo(t, "module-template");
+  const cursorBefore = snapshot(path.join(repo, ".cursor"));
+  fs.mkdirSync(path.join(repo, ".claude"));
+  fs.symlinkSync(path.join(repo, ".cursor", "not-there"), path.join(repo, ".claude", "rules"));
+
+  assert.throws(() => syncRules({ repo }), /Refusing to write under \.cursor/);
+  assert.deepEqual(snapshot(path.join(repo, ".cursor")), cursorBefore);
+});
+
+test("reads rules that are symlinks to files, and ignores dangling ones", (t) => {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "sync-agent-rules-"));
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  const rules = path.join(repo, ".cursor", "rules");
+  const baseline = path.join(repo, "baseline");
+  fs.mkdirSync(rules, { recursive: true });
+  fs.mkdirSync(baseline);
+  fs.writeFileSync(path.join(baseline, "linked.mdc"), "---\ndescription: Linked\nalwaysApply: true\n---\nBody\n");
+  fs.symlinkSync(path.join(baseline, "linked.mdc"), path.join(rules, "linked.mdc"));
+  fs.symlinkSync(path.join(baseline, "gone.mdc"), path.join(rules, "gone.mdc"));
+
+  const { changes, rules: count } = syncRules({ repo });
+  assert.equal(count, 1);
+  assert.deepEqual(changes, [{ action: "create", file: path.join(".claude", "rules", "linked.md") }]);
+  assert.equal(
+    fs.readFileSync(path.join(repo, ".claude", "rules", "linked.md"), "utf8"),
+    `---\n${HEADER("linked")}\ndescription: Linked\n---\nBody\n`,
+  );
+  assert.equal(fs.readFileSync(path.join(baseline, "linked.mdc"), "utf8").startsWith("---\ndescription: Linked"), true);
+});
+
+test("reads a flow-array globs list that spans several lines", () => {
+  const source = '---\nglobs: [\n  "src/**/*.ts", # sources\n  "tests/**/*.ts"\n]\nalwaysApply: false\n---\nBody\n';
+  assert.equal(
+    convertRule(source, "multi"),
+    `---\n${HEADER("multi")}\npaths:\n  - "src/**/*.ts"\n  - "tests/**/*.ts"\n---\nBody\n`,
+  );
+});
+
+test("a multi-line flow array keeps patterns that contain brackets", () => {
+  const source = '---\nglobs: [\n  "src/[a-z]*.ts",\n  src/{a,b}/[0-9].ts\n] # done\nalwaysApply: false\n---\nBody\n';
+  assert.equal(
+    convertRule(source, "brackets"),
+    `---\n${HEADER("brackets")}\npaths:\n  - "src/[a-z]*.ts"\n  - "src/{a,b}/[0-9].ts"\n---\nBody\n`,
+  );
+  const unclosed = '---\nglobs: [\n  "src/[a-z]*.ts"\n---\nBody\n';
+  assert.equal(
+    convertRule(unclosed, "unclosed"),
+    `---\n${HEADER("unclosed")}\npaths:\n  - "src/[a-z]*.ts"\n---\nBody\n`,
+  );
+});
+
+test("refuses a dangling relative link reached through a symlinked parent", (t) => {
+  const repo = makeRepo(t, "module-template");
+  const cursorBefore = snapshot(path.join(repo, ".cursor"));
+  const [name] = Object.keys(cursorBefore).map((file) => path.basename(file, ".mdc"));
+  // .claude/rules -> .cursor/staging/deep, so `../../planted.md` lands in .cursor
+  // although the lexical path `.claude/rules/../../planted.md` does not.
+  const deep = path.join(repo, ".cursor", "staging", "deep");
+  fs.mkdirSync(deep, { recursive: true });
+  fs.symlinkSync(path.join("..", "..", "planted.md"), path.join(deep, `${name}.md`));
+  fs.mkdirSync(path.join(repo, ".claude"));
+  fs.symlinkSync(deep, path.join(repo, ".claude", "rules"));
+
+  assert.throws(() => syncRules({ repo }), /Refusing to write under \.cursor/);
+  assert.equal(fs.existsSync(path.join(repo, ".cursor", "planted.md")), false);
+});
+
+test("ignores YAML comments after alwaysApply and globs values", () => {
+  const always = "---\nglobs: src/**/*.ts\nalwaysApply: true # every session\n---\nBody\n";
+  assert.equal(convertRule(always, "always"), `---\n${HEADER("always")}\n---\nBody\n`);
+
+  const flow = '---\nglobs: ["a/*.ts", "b/#keep.ts"] # two\nalwaysApply: false # scoped\n---\nBody\n';
+  assert.equal(
+    convertRule(flow, "flow"),
+    `---\n${HEADER("flow")}\npaths:\n  - "a/*.ts"\n  - "b/#keep.ts"\n---\nBody\n`,
+  );
+
+  const block = "---\nglobs: # list follows\n  - a/*.ts # first\n  - b#c.ts\n---\nBody\n";
+  assert.equal(convertRule(block, "block"), `---\n${HEADER("block")}\npaths:\n  - "a/*.ts"\n  - "b#c.ts"\n---\nBody\n`);
+});
+
 test("a repo without .cursor/rules is in sync, and bad arguments exit 2", (t) => {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "sync-agent-rules-"));
   t.after(() => fs.rmSync(repo, { recursive: true, force: true }));

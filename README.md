@@ -380,18 +380,18 @@ node .shared-tooling/scripts/sync-agent-rules.mjs ../other # another repo
 node .shared-tooling/scripts/sync-agent-rules.mjs --check  # exit 1 if anything would change
 ```
 
-For each `.cursor/rules/<name>.mdc` it writes `.claude/rules/<name>.md`:
+For each `.cursor/rules/<name>.mdc` it writes `.claude/rules/<name>.md`. A rule that is a symlink to a file counts, so linked-in baseline rules are converted too; a link whose target is missing is ignored.
 
 - The body is copied byte for byte. Lines that only make sense in Cursor (a `CallMcpTool` call, for example) are not removed, because the script cannot tell them from wanted text.
 - `description` is kept as written. Claude Code ignores it; it is there for people.
-- `globs` becomes `paths`, a YAML list of quoted patterns. Flow arrays, block lists, single patterns and comma-separated strings are all read.
+- `globs` becomes `paths`, a YAML list of quoted patterns. Flow arrays (on one line or several), block lists, single patterns and comma-separated strings are all read. YAML comments after `globs` and `alwaysApply` values are ignored.
 - `alwaysApply` is dropped. A rule with `alwaysApply: true` gets no `paths`, even if it has `globs`, so Claude Code loads it in every session.
 - A rule with `alwaysApply: false` and no `globs` also gets no `paths`. Cursor loads such a rule only when its description fits the task; Claude Code has no equivalent and loads it in every session.
 
 Generated files start with a `# Generated from .cursor/rules/<name>.mdc` comment in their frontmatter. Edit the `.mdc` and run the script again.
 
 - Running it twice changes nothing.
-- It never writes under `.cursor`.
+- It never writes under `.cursor`, including through a symlink whose target does not exist yet.
 - A generated file whose `.mdc` is gone is deleted.
 - A `.claude/rules` file without the comment is hand-written. The script leaves it alone and says so; `--force` overwrites it. `--check` does not fail on it.
 - `--check` writes nothing and exits 1 when a file is missing, out of date or stale. `--quiet` prints only problems.
