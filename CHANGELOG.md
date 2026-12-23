@@ -1,3 +1,16 @@
+## What's New in v1.8.1
+
+- Fixed issues with reading linked rules, multi-line globs, and YAML comments in sync-agent-rules.
+
+---
+
+## [1.8.1](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.8.0...v1.8.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **scripts:** read linked rules, multi-line globs and YAML comments in sync-agent-rules ([#17](https://github.com/FutureHax/futurehax-shared-tooling/issues/17)) ([d2b5d4c](https://github.com/FutureHax/futurehax-shared-tooling/commit/d2b5d4cd99214dd2370285a9ec44a99971d79173))
+
 ## What's New in v1.8.0
 
 Internal improvements and stability fixes.
