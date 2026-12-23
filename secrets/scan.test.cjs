@@ -95,3 +95,13 @@ test("fails loudly when it cannot scan", (t) => {
   assert.equal(r.status, 2);
   assert.match(r.stderr, /no rules/);
 });
+
+test("a scan that git aborts is a failure, not clean", (t) => {
+  const { dir, git } = repo(t, { "a.txt": `token = "${fakeToken}"\n` });
+  git("commit", "-q", "-m", "leak");
+  const blob = git("rev-parse", "HEAD:a.txt");
+  rmSync(join(dir, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+  const r = scan(dir, ["history"]);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /did not finish/);
+});

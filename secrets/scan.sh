@@ -57,4 +57,16 @@ case "$MODE" in
   *) usage ;;
 esac
 
-exec "$GITLEAKS" "${ARGS[@]}"
+# gitleaks logs an error and still exits 0 when git aborts part-way (a missing
+# object, unexpected stderr). A scan that did not finish must not count as clean.
+LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
+STATUS=0
+"$GITLEAKS" "${ARGS[@]}" 2>"$LOG" || STATUS=$?
+cat "$LOG" >&2
+# The log is coloured, so strip the colour codes before looking for error lines.
+if [ "$STATUS" -eq 0 ] && sed 's/\x1b\[[0-9;]*m//g' "$LOG" | grep -Eq '(^|[^[:alpha:]])ERR([^[:alpha:]]|$)'; then
+  echo "secret scan: the scan did not finish (errors above), so the result is not trusted" >&2
+  exit 2
+fi
+exit "$STATUS"
