@@ -1,3 +1,16 @@
+## What's New in v1.8.0
+
+Internal improvements and stability fixes.
+
+---
+
+# [1.8.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.7.0...v1.8.0) (2026-12-23)
+
+
+### Features
+
+* **scripts:** add doctor-lib.sh and sync-agent-rules.mjs ([#14](https://github.com/FutureHax/futurehax-shared-tooling/issues/14)) ([8a7ca48](https://github.com/FutureHax/futurehax-shared-tooling/commit/8a7ca4833a95bb9834cf57ed7303d551dfbd8923))
+
 ## What's New in v1.7.0
 
 - Introduced a new `fleet.json` manifest for improved data management in the application.
