@@ -44,13 +44,32 @@ export function splitFrontmatter(source) {
  * @param {string[]} lines
  * @returns {Map<string, { inline: string, lines: string[] }>}
  */
+/**
+ * Drops a trailing YAML comment: a `#` at the start of the value or after
+ * whitespace, outside quotes. `a#b` and `"a # b"` are left alone.
+ */
+function stripComment(value) {
+  let quote = "";
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value[i];
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "#" && (i === 0 || /[ \t]/.test(value[i - 1]))) {
+      return value.slice(0, i);
+    }
+  }
+  return value;
+}
+
 function readEntries(lines) {
   const entries = new Map();
   let current = null;
   for (const line of lines) {
     const match = /^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$/.exec(line);
     if (match) {
-      current = { inline: (match[2] ?? "").trim(), lines: [line] };
+      current = { inline: stripComment(match[2] ?? "").trim(), lines: [line] };
       entries.set(match[1], current);
     } else if (current && (/^[ \t]/.test(line) || /^-[ \t]/.test(line) || line.trim() === "")) {
       current.lines.push(line);
@@ -100,7 +119,8 @@ function splitTopLevel(value) {
 
 /**
  * Reads Cursor's `globs` in any of the forms it accepts: a flow array
- * (`["a", "b"]`), a block list, a single pattern, or a comma-separated string.
+ * (`["a", "b"]`, on one line or several), a block list, a single pattern, or a
+ * comma-separated string. YAML comments are ignored.
  * @param {{ inline: string, lines: string[] } | undefined} entry
  * @returns {string[]}
  */
@@ -110,10 +130,13 @@ export function parseGlobs(entry) {
   if (entry.inline === "") {
     items = entry.lines
       .slice(1)
-      .map((line) => /^\s*-\s+(.*)$/.exec(line)?.[1])
+      .map((line) => /^\s*-\s+(.*)$/.exec(stripComment(line))?.[1])
       .filter((item) => item !== undefined);
-  } else if (entry.inline.startsWith("[") && entry.inline.endsWith("]")) {
-    items = splitTopLevel(entry.inline.slice(1, -1));
+  } else if (entry.inline.startsWith("[")) {
+    // A flow array may continue on the following lines.
+    const flow = [entry.inline, ...entry.lines.slice(1).map((line) => stripComment(line).trim())].join(" ").trim();
+    const end = flow.lastIndexOf("]");
+    items = splitTopLevel(flow.slice(1, end === -1 ? undefined : end));
   } else {
     items = splitTopLevel(unquote(entry.inline));
   }
@@ -148,15 +171,37 @@ function isGenerated(content) {
   return content.split(/\r?\n/, 3).some((line) => line.startsWith(MARKER));
 }
 
-/** Throws when `target` resolves to a location inside the repo's `.cursor`. */
-function assertOutsideCursor(repo, target) {
+function lstatOrNull(file) {
+  try {
+    return fs.lstatSync(file);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a write to `target` would land. Follows symlinks whose target does not
+ * exist yet, which `fs.existsSync` reports as missing and `fs.writeFileSync`
+ * follows anyway.
+ */
+function resolveWriteTarget(target) {
   let existing = target;
   const rest = [];
-  while (!fs.existsSync(existing)) {
-    rest.unshift(path.basename(existing));
-    existing = path.dirname(existing);
+  for (let hops = 0; hops < 40; hops += 1) {
+    while (lstatOrNull(existing) === null) {
+      rest.unshift(path.basename(existing));
+      existing = path.dirname(existing);
+    }
+    if (fs.existsSync(existing)) return path.join(fs.realpathSync(existing), ...rest);
+    // A dangling symlink: continue from the place it points at.
+    existing = path.resolve(path.dirname(existing), fs.readlinkSync(existing));
   }
-  const real = path.join(fs.realpathSync(existing), ...rest);
+  throw new Error(`Too many symbolic links: ${target}`);
+}
+
+/** Throws when `target` resolves to a location inside the repo's `.cursor`. */
+function assertOutsideCursor(repo, target) {
+  const real = resolveWriteTarget(target);
   const cursor = path.join(fs.realpathSync(repo), ".cursor");
   const realCursor = fs.existsSync(cursor) ? fs.realpathSync(cursor) : cursor;
   for (const dir of new Set([cursor, realCursor])) {
@@ -164,6 +209,17 @@ function assertOutsideCursor(repo, target) {
     if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) {
       throw new Error(`Refusing to write under .cursor: ${target}`);
     }
+  }
+}
+
+/** A regular file, or a symlink to one (baseline rules are linked in). */
+function isRuleFile(dir, entry) {
+  if (entry.isFile()) return true;
+  if (!entry.isSymbolicLink()) return false;
+  try {
+    return fs.statSync(path.join(dir, entry.name)).isFile();
+  } catch {
+    return false;
   }
 }
 
@@ -188,7 +244,7 @@ export function syncRules({ repo = process.cwd(), check = false, force = false }
   const names = fs.existsSync(sourceDir)
     ? fs
         .readdirSync(sourceDir, { withFileTypes: true })
-        .filter((entry) => entry.isFile() && entry.name.endsWith(".mdc"))
+        .filter((entry) => entry.name.endsWith(".mdc") && isRuleFile(sourceDir, entry))
         .map((entry) => entry.name.slice(0, -".mdc".length))
         .sort()
     : [];
