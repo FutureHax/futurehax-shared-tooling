@@ -284,6 +284,35 @@ test("reads a flow-array globs list that spans several lines", () => {
   );
 });
 
+test("a multi-line flow array keeps patterns that contain brackets", () => {
+  const source = '---\nglobs: [\n  "src/[a-z]*.ts",\n  src/{a,b}/[0-9].ts\n] # done\nalwaysApply: false\n---\nBody\n';
+  assert.equal(
+    convertRule(source, "brackets"),
+    `---\n${HEADER("brackets")}\npaths:\n  - "src/[a-z]*.ts"\n  - "src/{a,b}/[0-9].ts"\n---\nBody\n`,
+  );
+  const unclosed = '---\nglobs: [\n  "src/[a-z]*.ts"\n---\nBody\n';
+  assert.equal(
+    convertRule(unclosed, "unclosed"),
+    `---\n${HEADER("unclosed")}\npaths:\n  - "src/[a-z]*.ts"\n---\nBody\n`,
+  );
+});
+
+test("refuses a dangling relative link reached through a symlinked parent", (t) => {
+  const repo = makeRepo(t, "module-template");
+  const cursorBefore = snapshot(path.join(repo, ".cursor"));
+  const [name] = Object.keys(cursorBefore).map((file) => path.basename(file, ".mdc"));
+  // .claude/rules -> .cursor/staging/deep, so `../../planted.md` lands in .cursor
+  // although the lexical path `.claude/rules/../../planted.md` does not.
+  const deep = path.join(repo, ".cursor", "staging", "deep");
+  fs.mkdirSync(deep, { recursive: true });
+  fs.symlinkSync(path.join("..", "..", "planted.md"), path.join(deep, `${name}.md`));
+  fs.mkdirSync(path.join(repo, ".claude"));
+  fs.symlinkSync(deep, path.join(repo, ".claude", "rules"));
+
+  assert.throws(() => syncRules({ repo }), /Refusing to write under \.cursor/);
+  assert.equal(fs.existsSync(path.join(repo, ".cursor", "planted.md")), false);
+});
+
 test("ignores YAML comments after alwaysApply and globs values", () => {
   const always = "---\nglobs: src/**/*.ts\nalwaysApply: true # every session\n---\nBody\n";
   assert.equal(convertRule(always, "always"), `---\n${HEADER("always")}\n---\nBody\n`);

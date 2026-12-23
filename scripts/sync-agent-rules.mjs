@@ -71,7 +71,14 @@ function readEntries(lines) {
     if (match) {
       current = { inline: stripComment(match[2] ?? "").trim(), lines: [line] };
       entries.set(match[1], current);
-    } else if (current && (/^[ \t]/.test(line) || /^-[ \t]/.test(line) || line.trim() === "")) {
+    } else if (
+      current &&
+      (/^[ \t]/.test(line) ||
+        /^-[ \t]/.test(line) ||
+        line.trim() === "" ||
+        // The closing bracket of a multi-line flow array may sit in column 0.
+        (current.inline.startsWith("[") && /^\][ \t]*(#.*)?$/.test(line)))
+    ) {
       current.lines.push(line);
     } else {
       current = null;
@@ -118,6 +125,30 @@ function splitTopLevel(value) {
 }
 
 /**
+ * Index of the `]` that closes a flow array starting at index 0, or the string
+ * length when it is never closed. Brackets inside quotes or inside a pattern
+ * (`[a-z]`) do not count.
+ */
+function flowEnd(flow) {
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < flow.length; i += 1) {
+    const ch = flow[i];
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "[" || ch === "{") {
+      depth += 1;
+    } else if (ch === "]" || ch === "}") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return flow.length;
+}
+
+/**
  * Reads Cursor's `globs` in any of the forms it accepts: a flow array
  * (`["a", "b"]`, on one line or several), a block list, a single pattern, or a
  * comma-separated string. YAML comments are ignored.
@@ -135,8 +166,7 @@ export function parseGlobs(entry) {
   } else if (entry.inline.startsWith("[")) {
     // A flow array may continue on the following lines.
     const flow = [entry.inline, ...entry.lines.slice(1).map((line) => stripComment(line).trim())].join(" ").trim();
-    const end = flow.lastIndexOf("]");
-    items = splitTopLevel(flow.slice(1, end === -1 ? undefined : end));
+    items = splitTopLevel(flow.slice(1, flowEnd(flow)));
   } else {
     items = splitTopLevel(unquote(entry.inline));
   }
@@ -194,7 +224,9 @@ function resolveWriteTarget(target) {
     }
     if (fs.existsSync(existing)) return path.join(fs.realpathSync(existing), ...rest);
     // A dangling symlink: continue from the place it points at.
-    existing = path.resolve(path.dirname(existing), fs.readlinkSync(existing));
+    // Resolve the parent first: `..` in the link is relative to where the link
+    // really lives, not to the path it was reached by.
+    existing = path.resolve(fs.realpathSync(path.dirname(existing)), fs.readlinkSync(existing));
   }
   throw new Error(`Too many symbolic links: ${target}`);
 }
