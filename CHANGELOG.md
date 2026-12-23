@@ -1,3 +1,16 @@
+## What's New in v1.6.0
+
+Internal improvements and stability fixes.
+
+---
+
+# [1.6.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.5.1...v1.6.0) (2026-12-23)
+
+
+### Features
+
+* **secrets:** add shared secret scanner for hook and CI ([#15](https://github.com/FutureHax/futurehax-shared-tooling/issues/15)) ([2ba4ff9](https://github.com/FutureHax/futurehax-shared-tooling/commit/2ba4ff9180bb5c5d4724f8988bfca06e6439fafa))
+
 ## What's New in v1.5.1
 
 Internal improvements and stability fixes.
