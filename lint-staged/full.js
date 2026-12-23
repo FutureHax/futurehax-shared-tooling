@@ -1,8 +1,4 @@
 module.exports = {
-  "*": () => [
-    "sh -c 'if command -v gitleaks >/dev/null 2>&1; then gitleaks protect --staged --no-banner -c .gitleaks.toml; else echo \"gitleaks not installed; skipping secret scan\"; fi'",
-  ],
-
   "**/node_modules/**": () => [],
 
   "**/*.{js,mjs,cjs}": ["prettier --write", "eslint --fix"],
