@@ -105,3 +105,16 @@ test("a scan that git aborts is a failure, not clean", (t) => {
   assert.equal(r.status, 2, r.stdout + r.stderr);
   assert.match(r.stderr, /did not finish/);
 });
+
+test("a real value that only contains a placeholder word is still caught", (t) => {
+  const pw = "My" + "Secret" + "9xQ2vK";
+  for (const line of [
+    `ADMIN_PASSWORD=${pw}`,
+    `ADMIN_PASSWORD=Test${pw}`,
+    `DATABASE_URL=postgres://user:your${pw}@db.internal.net/app`,
+  ]) {
+    assert.equal(scan(repo(t, { "a.env": `${line}\n` }).dir, ["staged"]).status, 3, line);
+  }
+  const placeholders = "A_PASSWORD=password123\nB_PASSWORD=test1234\nC_PASSWORD=changeme-please\n";
+  assert.equal(scan(repo(t, { "a.env": placeholders }).dir, ["staged"]).status, 0);
+});
