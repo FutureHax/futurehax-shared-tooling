@@ -61,6 +61,13 @@ test("passes placeholders and variable references", (t) => {
       "DATABASE_URL=postgres://postgres:postgres@localhost:5432/app",
       'echo "$SUDO_PW" | sudo -S true',
       "const PASSWORD = process.env.PASSWORD;",
+      "    PGPASSWORD: input.password,",
+      "POSTGRES_PASSWORD: postgres",
+      "      CSC_KEY_PASSWORD:",
+      "        description: 'Password for CSC_LINK'",
+      "STREAM_PASSWORD=",
+      "FEED_NEXT_LINE=abcdefgh1234",
+      '{ discordId: "278341234567890123" }',
       "",
     ].join("\n"),
   });
@@ -115,6 +122,7 @@ test("a real value that only contains a placeholder word is still caught", (t) =
   ]) {
     assert.equal(scan(repo(t, { "a.env": `${line}\n` }).dir, ["staged"]).status, 3, line);
   }
-  const placeholders = "A_PASSWORD=password123\nB_PASSWORD=test1234\nC_PASSWORD=changeme-please\n";
+  // Joined at run time so this file does not itself hold a line the scanner reports.
+  const placeholders = ["A_PASSWORD=password123", "B_PASSWORD=test1234", "C_PASSWORD=changeme-please", ""].join("\n");
   assert.equal(scan(repo(t, { "a.env": placeholders }).dir, ["staged"]).status, 0);
 });
