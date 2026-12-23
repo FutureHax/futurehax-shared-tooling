@@ -25,8 +25,9 @@ Or use the automated migration script:
 | `eslint/`      | ESLint flat configs (Foundry module, extended, Node base, TypeScript)                                     |
 | `commitlint/`  | Commitlint presets (Foundry module with `tweak` type, generic base)                                       |
 | `prettier/`    | Prettier config (`printWidth: 120`)                                                                       |
-| `lint-staged/` | lint-staged configs (full with gitleaks, minimal, Node base)                                              |
+| `lint-staged/` | lint-staged configs (full, minimal, Node base)                                                            |
 | `husky/`       | Pre-commit and commit-msg hook scripts with CI skip                                                       |
+| `secrets/`     | Secret scanning: pinned gitleaks, shared rules, one script for hook, CI and sweep                         |
 | `taskfile/`    | Taskfile.yml includes for common tasks                                                                    |
 | `mcp/`         | Deploy, health check and MCPProxy refresh for MCP servers; Obsidian vault sync                            |
 | `release/`     | Build scripts, Foundry semantic-release plugin, install scripts, Patreon patron injector                  |
@@ -34,6 +35,25 @@ Or use the automated migration script:
 | `rules/`       | Baseline Cursor rules per project type (e.g. `next-app/`)                                                 |
 | `skills/`      | Baseline agent skills per project type (e.g. `next-app/`)                                                 |
 | `scripts/`     | Migration and setup utilities, the [doctor library](#doctor-library), and [agent rule sync](#agent-rules) |
+
+## Secret scanning
+
+`secrets/scan.sh` is the only entry point. The pre-commit hook, CI and the weekly sweep all call it, so they share one set of rules (`secrets/gitleaks.toml`) and one pinned gitleaks.
+
+- **Hook:** `husky/pre-commit.sh` scans staged changes first and blocks on a finding. It downloads gitleaks on first use.
+- **CI:** call the reusable workflow. Repos that call a FutureHax doctor workflow already get it.
+
+  ```yaml
+  jobs:
+    secrets:
+      uses: FutureHax/futurehax-shared-tooling/.github/workflows/secret-scan.yml@main
+  ```
+
+- **Mode:** CI only warns until the repo sets the Actions variable `SECRET_SCAN_MODE` to `block`.
+- **False alarms:** add the fingerprint to `.gitleaksignore` with a comment saying why. Inline `gitleaks:allow` comments are ignored, so every exception is in one file.
+- **Real secrets:** rotate first, then remove. Deleting the line leaves the value in history.
+
+Do not add a `.gitleaks.toml` to a project. One without `useDefault = true` loads no rules and passes everything.
 
 ## Project Types
 
@@ -185,6 +205,49 @@ tasks:
   "prettier": "./.shared-tooling/prettier/base.json"
 }
 ```
+
+## Fleet manifest
+
+`fleet.json` is the one list of FutureHax repos that fleet automation reads. `.github/workflows/propagate.yml` builds its dispatch list from it, and the doctor compliance audits are moving to it in place of their own exclude lists.
+
+```json
+{
+  "repo": "chaos-survival-mode",
+  "type": "foundry-module",
+  "doctor": "module",
+  "audit": false,
+  "reason": "...",
+  "canonicalLocalDir": "chaos-survival-mode"
+}
+```
+
+| Field               | Required | Values                                                                                                         |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `repo`              | yes      | GitHub repo name under the `org` at the top of the file. Use the current name, not one that redirects          |
+| `type`              | yes      | `foundry-module`, `next-app`, `kmp-app`, `mcp-server`, `node`, `template`                                      |
+| `doctor`            | yes      | Which doctor baseline applies: `module`, `next`, `commons`, `kmp`, or `null` for none                          |
+| `audit`             | no       | Only `false`: the scheduled compliance audits skip this repo. Needs a `reason`                                 |
+| `reason`            | no       | Why `audit` is `false`                                                                                         |
+| `propagate`         | no       | Only `false`: the repo gets no `bump-shared-tooling` dispatch. Every other entry gets one                      |
+| `canonicalLocalDir` | no       | The local checkout folder that owns the repo, when the name differs or a stale second clone of the repo exists |
+
+Entries are sorted by repo name, ignoring case. This repo is public, so the manifest holds repo names and nothing else about them.
+
+To add a repo, add one entry and run the check:
+
+```bash
+node --test fleet/*.test.cjs
+```
+
+CI runs the same test. It fails on a duplicate name, an unknown type or doctor, an unknown field, or `audit: false` with no reason.
+
+To see who a push to `main` would dispatch to, run the filter the workflow uses:
+
+```bash
+jq -r -f fleet/propagate.jq fleet.json
+```
+
+The **Propagate to fleet** workflow can also be started by hand. Its `dry-run` input is on by default and prints the list without dispatching.
 
 ## MCP deploys
 
@@ -346,7 +409,7 @@ git commit -m "chore(deps): update shared-tooling"
 
 ## Development
 
-Changes to this repo automatically propagate when consumers run `git submodule update --remote`.
+Changes to this repo automatically propagate when consumers run `git submodule update --remote`. A push to `main` also sends a `bump-shared-tooling` dispatch to the repos in the [fleet manifest](#fleet-manifest).
 Tag releases for stability if needed.
 
 ## License

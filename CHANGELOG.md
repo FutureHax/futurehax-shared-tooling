@@ -1,3 +1,42 @@
+## What's New in v1.7.0
+
+- Introduced a new `fleet.json` manifest for improved data management in the application.
+
+---
+
+# [1.7.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.6.1...v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **fleet:** add fleet.json manifest and read it in propagate ([#13](https://github.com/FutureHax/futurehax-shared-tooling/issues/13)) ([d862339](https://github.com/FutureHax/futurehax-shared-tooling/commit/d862339eb858c55d9daa49bfb5303e8c1b575e1c))
+
+## What's New in v1.6.1
+
+- Fixed false alarm issues related to four classes of secrets, improving accuracy during gameplay.
+
+---
+
+## [1.6.1](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.6.0...v1.6.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **secrets:** stop four classes of false alarm found by the first fleet sweep ([#16](https://github.com/FutureHax/futurehax-shared-tooling/issues/16)) ([3ae43b3](https://github.com/FutureHax/futurehax-shared-tooling/commit/3ae43b3c01b61f4dafd0183c819d02a7afb0df40))
+
+## What's New in v1.6.0
+
+Internal improvements and stability fixes.
+
+---
+
+# [1.6.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.5.1...v1.6.0) (2026-12-23)
+
+
+### Features
+
+* **secrets:** add shared secret scanner for hook and CI ([#15](https://github.com/FutureHax/futurehax-shared-tooling/issues/15)) ([2ba4ff9](https://github.com/FutureHax/futurehax-shared-tooling/commit/2ba4ff9180bb5c5d4724f8988bfca06e6439fafa))
+
 ## What's New in v1.5.1
 
 Internal improvements and stability fixes.

@@ -1,0 +1,2 @@
+# Test fixture of placeholder passwords in an earlier commit; not a credential.
+2ba4ff9180bb5c5d4724f8988bfca06e6439fafa:secrets/scan.test.cjs:fh-literal-password:118
