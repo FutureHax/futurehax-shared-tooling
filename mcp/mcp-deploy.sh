@@ -127,8 +127,7 @@ healthy() {
 
 # Called in conditions, where "set -e" has no effect, so each step returns on failure.
 activate() {
-  # Without --no-overwrite-ignore, a commit that adds .env would replace the server's own.
-  repo checkout --quiet --detach --no-overwrite-ignore "$1" || return 1
+  repo checkout --quiet --detach "$2" "$1" || return 1
   install_dependencies || return 1
   service restart || return 1
   healthy || return 1
@@ -149,9 +148,11 @@ if ! repo diff --quiet "${PREVIOUS}" "${TARGET}" -- 'deploy/*.service'; then
   printf '::warning::%s\n' "A systemd unit changed. Install it by hand; mcp-deploy does not touch unit files."
 fi
 
-if ! activate "${TARGET}" || [[ -n "${MCP_DEPLOY_FORCE_FAIL:-}" ]]; then
+# A new commit must not replace an ignored file such as .env. Going back may: the previous
+# commit's own files can have been recreated as ignored ones since.
+if ! activate "${TARGET}" --no-overwrite-ignore || [[ -n "${MCP_DEPLOY_FORCE_FAIL:-}" ]]; then
   log "Deploy failed. Restoring ${PREVIOUS:0:7}"
-  if activate "${PREVIOUS}"; then
+  if activate "${PREVIOUS}" --overwrite-ignore; then
     # MCPProxy may have connected to the failed version.
     refresh_proxy || log "MCPProxy did not refresh after the rollback"
     printf 'FAILED: %s was unhealthy at %s. %s is live again.\n' "${SERVER}" "${TARGET:0:7}" "${PREVIOUS:0:7}" >&2

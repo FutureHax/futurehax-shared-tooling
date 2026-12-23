@@ -71,7 +71,10 @@ process.exit(fs.existsSync(${JSON.stringify(path.join(repos.checkout, "broken"))
   const stub = (name, body) => write(path.join(bin, name), `#!/bin/bash\n${body}\n`, 0o755);
   fs.mkdirSync(bin);
   fs.symlinkSync(process.execPath, path.join(bin, "node"));
-  stub("sudo", `echo "$2 $3 $4" | sed 's#/usr/bin/##' >> "${calls}"; [[ ! -f "${root}/sudo-fails" ]]`);
+  stub(
+    "sudo",
+    `[[ -f "${root}/recreate" && ! -f "${repos.checkout}/cache.json" ]] && echo service > "${repos.checkout}/cache.json"; echo "$2 $3 $4" | sed 's#/usr/bin/##' >> "${calls}"; [[ ! -f "${root}/sudo-fails" ]]`,
+  );
   stub("npm", `echo "npm $1" >> "${calls}"; mkdir -p node_modules; [[ ! -f npm-fails ]]`);
   write(path.join(root, "exec-start"), `{ argv[]=/usr/bin/xvfb-run ${bin}/node src/server.mjs ; }`);
   stub(
@@ -187,6 +190,20 @@ describe("mcp-deploy", () => {
     assert.equal(result.status, 2, result.stderr);
     assert.equal(f.head(), f.first);
     assert.equal(fs.readFileSync(path.join(f.checkout, ".env"), "utf8"), "SECRET=1");
+  });
+
+  it("rolls back when a file the new commit dropped came back as an ignored one", () => {
+    const f = deployFixture();
+    const tracked = commit(f.origin, { "cache.json": "tracked" }, "track cache");
+    assert.equal(f.run(["demo", tracked]).status, 0);
+    git(f.origin, "rm", "-q", "cache.json");
+    const next = commit(f.origin, { ".gitignore": "node_modules/\ncache.json\n", broken: "" }, "drop cache");
+    // The service recreates the file while the new commit is live.
+    write(path.join(f.root, "recreate"), "");
+    const result = f.run(["demo", next]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(f.head(), tracked);
+    assert.equal(fs.readFileSync(path.join(f.checkout, "cache.json"), "utf8"), "tracked");
   });
 
   it("refuses a commit that is not on main", () => {
