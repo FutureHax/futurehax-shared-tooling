@@ -1,3 +1,16 @@
+## What's New in v1.7.0
+
+- Introduced a new `fleet.json` manifest for improved data management in the application.
+
+---
+
+# [1.7.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.6.1...v1.7.0) (2026-12-23)
+
+
+### Features
+
+* **fleet:** add fleet.json manifest and read it in propagate ([#13](https://github.com/FutureHax/futurehax-shared-tooling/issues/13)) ([d862339](https://github.com/FutureHax/futurehax-shared-tooling/commit/d862339eb858c55d9daa49bfb5303e8c1b575e1c))
+
 ## What's New in v1.6.1
 
 - Fixed false alarm issues related to four classes of secrets, improving accuracy during gameplay.
