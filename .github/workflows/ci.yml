@@ -33,13 +33,13 @@ jobs:
 
       - name: Check key config files are present
         run: |
-          for f in eslint/node-base.mjs commitlint/base.ts lint-staged/node-base.js releaserc/node-base.js husky/pre-commit.sh husky/commit-msg.sh; do
+          for f in eslint/node-base.mjs commitlint/base.ts lint-staged/node-base.js releaserc/node-base.js husky/pre-commit.sh husky/commit-msg.sh secrets/gitleaks.toml secrets/scan.sh; do
             [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
           done
           echo "All key config files present"
 
       - name: Run release tooling unit tests
-        run: node --test release/*.test.cjs mcp/*.test.cjs
+        run: node --test release/*.test.cjs mcp/*.test.cjs secrets/*.test.cjs
 
-      - name: Lint MCP shell scripts
-        run: shellcheck mcp/*.sh
+      - name: Lint shell scripts
+        run: shellcheck mcp/*.sh secrets/*.sh
