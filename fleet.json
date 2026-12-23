@@ -14,7 +14,14 @@
       "reason": "Listed in SKIP_REPOS of the module-doctor compliance audit.",
       "canonicalLocalDir": "chaos-survival-mode"
     },
-    { "repo": "character-vault-web", "type": "next-app", "doctor": "next" },
+    {
+      "repo": "character-vault-web",
+      "type": "next-app",
+      "doctor": "next",
+      "audit": false,
+      "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
+      "propagate": false
+    },
     { "repo": "Death-Effect-Reminder", "type": "foundry-module", "doctor": "module" },
     { "repo": "death-effect-reminder-dnd5e", "type": "foundry-module", "doctor": "module" },
     { "repo": "death-effect-reminder-pf2e", "type": "foundry-module", "doctor": "module" },
@@ -30,9 +37,19 @@
       "repo": "foundry-character-vault-module",
       "type": "foundry-module",
       "doctor": "module",
+      "audit": false,
+      "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
+      "propagate": false,
       "canonicalLocalDir": "foundry-character-vault-module"
     },
-    { "repo": "foundry-hiscores", "type": "foundry-module", "doctor": "module" },
+    {
+      "repo": "foundry-hiscores",
+      "type": "foundry-module",
+      "doctor": "module",
+      "audit": false,
+      "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
+      "propagate": false
+    },
     { "repo": "foundry-hiscores-pirateborg", "type": "foundry-module", "doctor": "module" },
     { "repo": "foundry-mcp", "type": "mcp-server", "doctor": null },
     { "repo": "foundry-mob-actor", "type": "foundry-module", "doctor": "module" },
@@ -97,7 +114,14 @@
     { "repo": "pb-storm-generator", "type": "foundry-module", "doctor": "module" },
     { "repo": "pb-suite-manager", "type": "foundry-module", "doctor": "module" },
     { "repo": "pb-wind-manager", "type": "foundry-module", "doctor": "module" },
-    { "repo": "pirate-borg-content-importer-module", "type": "foundry-module", "doctor": "module" },
+    {
+      "repo": "pirate-borg-content-importer-module",
+      "type": "foundry-module",
+      "doctor": "module",
+      "audit": false,
+      "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
+      "propagate": false
+    },
     { "repo": "Pirate-Borg-Crew-and-Ship-Manager", "type": "foundry-module", "doctor": "module" },
     {
       "repo": "pirate-borg-loot-sheet-npc",
