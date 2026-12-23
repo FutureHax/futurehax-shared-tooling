@@ -1,3 +1,16 @@
+## What's New in v1.5.0
+
+- Added the new mcp-server project type along with deployment scripts for easier project management.
+
+---
+
+# [1.5.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.4.1...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* **mcp:** add the mcp-server project type and deploy scripts ([#11](https://github.com/FutureHax/futurehax-shared-tooling/issues/11)) ([eb65441](https://github.com/FutureHax/futurehax-shared-tooling/commit/eb65441b78406d47f312e3be7c8df2d91c315ec8))
+
 ## What's New in v1.4.1
 
 - Fixed an issue that caused the release to fail when the Foundry listing update encountered an error.
