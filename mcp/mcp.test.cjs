@@ -178,6 +178,17 @@ describe("mcp-deploy", () => {
     assert.deepEqual(f.calls(), []);
   });
 
+  it("never overwrites an ignored server file that a commit starts tracking", () => {
+    const f = deployFixture();
+    write(path.join(f.checkout, ".env"), "SECRET=1");
+    write(path.join(f.origin, ".env"), "from the repo");
+    git(f.origin, "add", "-f", ".env");
+    const result = f.run(["demo", commit(f.origin, {}, "track .env")]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(f.head(), f.first);
+    assert.equal(fs.readFileSync(path.join(f.checkout, ".env"), "utf8"), "SECRET=1");
+  });
+
   it("refuses a commit that is not on main", () => {
     const f = deployFixture();
     git(f.origin, "switch", "-qc", "feature");
@@ -229,13 +240,15 @@ describe("mcp-deploy", () => {
     assert.deepEqual(f.calls(), []);
   });
 
-  it("refreshes MCPProxy after a healthy deploy only", () => {
+  it("refreshes MCPProxy after a deploy and after a rollback", () => {
     const f = deployFixture({ upstream: "demo-upstream" });
     assert.equal(f.run(["demo", f.first]).status, 0);
     assert.equal(f.calls().at(-1), "ssh demo-upstream");
     f.clearCalls();
     assert.equal(f.run(["demo", commit(f.origin, { broken: "" }, "bad")]).status, 2);
-    assert.ok(!f.calls().some((line) => line.startsWith("ssh")));
+    // Once, after the rollback: MCPProxy may have connected to the failed version.
+    assert.equal(f.calls().filter((line) => line.startsWith("ssh")).length, 1);
+    assert.equal(f.calls().at(-1), "ssh demo-upstream");
     write(path.join(f.root, "ssh-fails"), "");
     assert.equal(f.run(["demo", f.first]).status, 4);
   });
@@ -284,6 +297,15 @@ describe("vault-sync", () => {
     assert.equal(f.read("note.md"), "local");
   });
 
+  it("never overwrites an ignored file that a push starts tracking", () => {
+    const f = vaultFixture();
+    write(path.join(f.checkout, ".git/info/exclude"), "workspace.json\n");
+    write(path.join(f.checkout, "workspace.json"), "local");
+    commit(f.origin, { "workspace.json": "from the repo" }, "track workspace");
+    assert.equal(f.run().status, 1);
+    assert.equal(f.read("workspace.json"), "local");
+  });
+
   it("retries network errors, then fails", () => {
     const f = vaultFixture();
     git(f.checkout, "remote", "set-url", "origin", "http://127.0.0.1:1/vault.git");
@@ -325,8 +347,8 @@ if [[ "$1 $2" == "tools approve" ]]; then cp "${root}/approved" "${root}/list"; 
         HOME: root,
         SSH_ORIGINAL_COMMAND: command,
         MCP_REFRESH_ALLOW: path.join(root, "allow"),
-        MCP_REFRESH_SETTLE: "0",
-        MCP_REFRESH_WAIT: "1",
+        MCP_REFRESH_POLL: "0.05",
+        MCP_REFRESH_WAIT: "3",
       },
     });
     return { ...result, calls: fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").trim().split("\n") : [] };

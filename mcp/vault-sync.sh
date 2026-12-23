@@ -32,11 +32,14 @@ flock -w 300 9 || fail "another sync of ${VAULT} is still running"
 BEFORE="$(git -C "${DIR}" rev-parse HEAD)" || fail "cannot read ${DIR}"
 attempt=0
 while true; do
-  if OUTPUT="$(git -C "${DIR}" pull --ff-only origin main 2>&1)"; then
-    break
+  # Fetch and merge apart: only merge can refuse to overwrite ignored files.
+  if OUTPUT="$(git -C "${DIR}" fetch origin main 2>&1)"; then
+    OUTPUT="$(git -C "${DIR}" merge --ff-only --no-overwrite-ignore FETCH_HEAD 2>&1)" && break
+    printf '%s\n' "${OUTPUT}" >&2
+    fail "${VAULT} could not fast-forward; local edits were left in place"
   fi
   printf '%s\n' "${OUTPUT}" >&2
-  grep -qiE "${NETWORK_ERROR}" <<<"${OUTPUT}" || fail "${VAULT} could not fast-forward; local edits were left in place"
+  grep -qiE "${NETWORK_ERROR}" <<<"${OUTPUT}" || fail "${VAULT}: could not fetch from GitHub"
   ((attempt < ${#RETRY_DELAYS[@]})) || fail "${VAULT}: GitHub was unreachable after $((attempt + 1)) attempts"
   printf 'Network error. Retrying in %ss.\n' "${RETRY_DELAYS[attempt]}" >&2
   sleep "${RETRY_DELAYS[attempt]}"

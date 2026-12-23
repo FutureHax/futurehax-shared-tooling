@@ -127,10 +127,21 @@ healthy() {
 
 # Called in conditions, where "set -e" has no effect, so each step returns on failure.
 activate() {
-  repo checkout --quiet --detach "$1" || return 1
+  # Without --no-overwrite-ignore, a commit that adds .env would replace the server's own.
+  repo checkout --quiet --detach --no-overwrite-ignore "$1" || return 1
   install_dependencies || return 1
   service restart || return 1
   healthy || return 1
+}
+
+# Descriptor 9 is closed so that a background ssh process cannot keep the deploy lock.
+refresh_proxy() {
+  if [[ "${UPSTREAM}" == "-" || -z "${REFRESH_SSH_TARGET}" ]]; then
+    log "MCPProxy refresh is not configured; skipped"
+    return 0
+  fi
+  ssh -n -i "${REFRESH_SSH_KEY}" -o IdentitiesOnly=yes -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=10 \
+    "${REFRESH_SSH_TARGET}" "${UPSTREAM}" 9>&-
 }
 
 log "Deploying ${SERVER}: ${PREVIOUS:0:7} -> ${TARGET:0:7}"
@@ -141,6 +152,8 @@ fi
 if ! activate "${TARGET}" || [[ -n "${MCP_DEPLOY_FORCE_FAIL:-}" ]]; then
   log "Deploy failed. Restoring ${PREVIOUS:0:7}"
   if activate "${PREVIOUS}"; then
+    # MCPProxy may have connected to the failed version.
+    refresh_proxy || log "MCPProxy did not refresh after the rollback"
     printf 'FAILED: %s was unhealthy at %s. %s is live again.\n' "${SERVER}" "${TARGET:0:7}" "${PREVIOUS:0:7}" >&2
     exit 2
   fi
@@ -149,12 +162,7 @@ if ! activate "${TARGET}" || [[ -n "${MCP_DEPLOY_FORCE_FAIL:-}" ]]; then
 fi
 log "${SERVER} is healthy at ${TARGET:0:7}"
 
-if [[ "${UPSTREAM}" == "-" || -z "${REFRESH_SSH_TARGET}" ]]; then
-  log "MCPProxy refresh is not configured; skipped"
-  exit 0
-fi
-if ! ssh -n -i "${REFRESH_SSH_KEY}" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
-  "${REFRESH_SSH_TARGET}" "${UPSTREAM}"; then
+if ! refresh_proxy; then
   printf 'FAILED: %s is live at %s, but MCPProxy did not refresh "%s".\n' "${SERVER}" "${TARGET:0:7}" "${UPSTREAM}" >&2
   exit 4
 fi

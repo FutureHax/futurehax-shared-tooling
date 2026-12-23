@@ -34,26 +34,24 @@ print("ready" if ready else "waiting", held, row.get("tool_count") or 0)
 ' "${UPSTREAM}"
 }
 
-wait_ready() {
-  local deadline=$((SECONDS + WAIT_SECONDS)) status
-  while ((SECONDS < deadline)); do
-    status="$(state)" && [[ "${status}" == ready* ]] && return 0
-    sleep 2
-  done
-  return 1
-}
-
 mcpproxy upstream restart "${UPSTREAM}" || fail "could not restart ${UPSTREAM}"
-# The restart returns before the old connection drops.
-sleep "${MCP_REFRESH_SETTLE:-3}"
-wait_ready || fail "${UPSTREAM} did not reconnect within ${WAIT_SECONDS}s"
 
-read -r _ held _ <<<"$(state)"
-if ((held > 0)); then
-  printf 'Approving %s held tool(s) on %s\n' "${held}" "${UPSTREAM}"
-  mcpproxy tools approve --server "${UPSTREAM}" --all || fail "could not approve tools on ${UPSTREAM}"
-fi
-
-read -r status held tools <<<"$(state)"
-[[ "${status}" == ready && "${held}" == 0 ]] || fail "${UPSTREAM} is ${status} with ${held} held tool(s)"
+# The restart returns before the old connection drops, so one "ready" can be stale.
+# Require several in a row, and approve tools whenever they show up as held.
+deadline=$((SECONDS + WAIT_SECONDS))
+steady=0
+while ((steady < 4)); do
+  ((SECONDS < deadline)) || fail "${UPSTREAM} was not ready with all tools approved within ${WAIT_SECONDS}s"
+  sleep "${MCP_REFRESH_POLL:-2}"
+  read -r status held tools <<<"$(state)"
+  if [[ "${status:-}" != ready ]]; then
+    steady=0
+  elif ((held > 0)); then
+    printf 'Approving %s held tool(s) on %s\n' "${held}" "${UPSTREAM}"
+    mcpproxy tools approve --server "${UPSTREAM}" --all || fail "could not approve tools on ${UPSTREAM}"
+    steady=0
+  else
+    steady=$((steady + 1))
+  fi
+done
 printf '%s is connected with %s tools and none held\n' "${UPSTREAM}" "${tools}"
