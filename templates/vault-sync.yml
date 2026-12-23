@@ -1,0 +1,15 @@
+name: Vault sync
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    uses: FutureHax/github-workflows/.github/workflows/vault-sync.yml@main
+    with:
+      vault: __VAULT_NAME__

@@ -1,0 +1,20 @@
+version: "3"
+
+includes:
+  node:
+    taskfile: ./node-base.yml
+    flatten: true
+
+tasks:
+  # Deploys run in GitHub Actions; these start or inspect them with the gh CLI.
+  deploy:status:
+    desc: "Show the latest deploys"
+    cmds:
+      - gh run list --workflow deploy.yml --limit 5
+
+  deploy:rollback:
+    desc: "Deploy an older main commit: task deploy:rollback SHA=<full commit hash>"
+    requires:
+      vars: [SHA]
+    cmds:
+      - gh workflow run deploy.yml --ref main -f sha={{.SHA}}

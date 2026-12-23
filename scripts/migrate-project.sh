@@ -1,9 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
+
 # Migrate a project to use .shared-tooling submodule
 # Usage: ./scripts/migrate-project.sh <repo-path> <project-type>
-# Project types: foundry-module, foundry-module-extended, foundry-content, node-base
+# Project types: foundry-module, foundry-module-extended, foundry-content, node-base, mcp-server
+#
+# mcp-server uses the node-base configs and adds the CI and Deploy workflows. It has no
+# release config: a deploy is identified by its commit. The repo folder name must match the
+# server name in servers.conf, or set MCP_SERVER_NAME.
 
 REPO_PATH="${1:?Usage: migrate-project.sh <repo-path> <project-type>}"
 PROJECT_TYPE="${2:-foundry-module}"
@@ -47,7 +53,7 @@ export default createFoundryConfig({
 });
 EOF
     ;;
-  node-base)
+  node-base|mcp-server)
     cat > eslint.config.mjs << 'EOF'
 import { createNodeConfig } from "./.shared-tooling/eslint/node-base.mjs";
 export default createNodeConfig();
@@ -57,7 +63,7 @@ esac
 
 # Generate commitlint.config.ts
 case "$PROJECT_TYPE" in
-  node-base)
+  node-base|mcp-server)
     cat > commitlint.config.ts << 'EOF'
 export { default } from "./.shared-tooling/commitlint/base.ts";
 EOF
@@ -94,6 +100,13 @@ EOF
     cat > lint-staged.config.js << 'EOF'
 module.exports = require("./.shared-tooling/lint-staged/node-base.js");
 EOF
+    ;;
+  mcp-server)
+    # .cjs because these packages are "type": "module".
+    cat > lint-staged.config.cjs << 'EOF'
+module.exports = require("./.shared-tooling/lint-staged/node-base.js");
+EOF
+    rm -f lint-staged.config.js
     ;;
 esac
 
@@ -143,7 +156,22 @@ rmdir tasks/semantic-release 2>/dev/null || true
 rm -f .lintstagedrc.js .lintstagedrc.json
 
 # Generate slim Taskfile.yml
-if [ "$PROJECT_TYPE" != "node-base" ]; then
+if [ "$PROJECT_TYPE" = "mcp-server" ]; then
+  cat > Taskfile.yml << 'EOF'
+version: "3"
+
+dotenv: [".env"]
+
+includes:
+  shared: .shared-tooling/taskfile/mcp-server.yml
+
+tasks:
+  default:
+    desc: "Show available tasks"
+    cmds:
+      - task --list
+EOF
+elif [ "$PROJECT_TYPE" != "node-base" ]; then
   MODULE_ID=$(jq -r '.name // .id // "unknown"' package.json 2>/dev/null || echo "unknown")
   cat > Taskfile.yml << EOF
 version: "3"
@@ -177,6 +205,19 @@ tasks:
     cmds:
       - task --list
 EOF
+fi
+
+if [ "$PROJECT_TYPE" = "mcp-server" ]; then
+  SERVER_NAME="${MCP_SERVER_NAME:-$(basename "$PWD")}"
+  mkdir -p .github/workflows
+  for workflow in ci deploy bump-shared-tooling; do
+    sed "s/__SERVER_NAME__/${SERVER_NAME}/g" \
+      "$(dirname "$SCRIPT_PATH")/../templates/mcp-server/${workflow}.yml" > ".github/workflows/${workflow}.yml"
+  done
+  npm pkg set scripts.lint="eslint src/" scripts.lint:fix="eslint src/ --fix" scripts.prepare="husky"
+  HUSKY=0 npm install --save-dev --ignore-scripts --no-audit --no-fund \
+    eslint@^10 globals@^17 prettier@^3 husky@^9 lint-staged@^16 \
+    @commitlint/cli@^20 @commitlint/config-conventional@^20 @commitlint/types@^20
 fi
 
 echo "✓ Migration complete for $(basename "$REPO_PATH")"
