@@ -206,6 +206,49 @@ tasks:
 }
 ```
 
+## Fleet manifest
+
+`fleet.json` is the one list of FutureHax repos that fleet automation reads. `.github/workflows/propagate.yml` builds its dispatch list from it, and the doctor compliance audits are moving to it in place of their own exclude lists.
+
+```json
+{
+  "repo": "chaos-survival-mode",
+  "type": "foundry-module",
+  "doctor": "module",
+  "audit": false,
+  "reason": "...",
+  "canonicalLocalDir": "chaos-survival-mode"
+}
+```
+
+| Field               | Required | Values                                                                                                         |
+| ------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `repo`              | yes      | GitHub repo name under the `org` at the top of the file. Use the current name, not one that redirects          |
+| `type`              | yes      | `foundry-module`, `next-app`, `kmp-app`, `mcp-server`, `node`, `template`                                      |
+| `doctor`            | yes      | Which doctor baseline applies: `module`, `next`, `commons`, `kmp`, or `null` for none                          |
+| `audit`             | no       | Only `false`: the scheduled compliance audits skip this repo. Needs a `reason`                                 |
+| `reason`            | no       | Why `audit` is `false`                                                                                         |
+| `propagate`         | no       | Only `false`: the repo gets no `bump-shared-tooling` dispatch. Every other entry gets one                      |
+| `canonicalLocalDir` | no       | The local checkout folder that owns the repo, when the name differs or a stale second clone of the repo exists |
+
+Entries are sorted by repo name, ignoring case. This repo is public, so the manifest holds repo names and nothing else about them.
+
+To add a repo, add one entry and run the check:
+
+```bash
+node --test fleet/*.test.cjs
+```
+
+CI runs the same test. It fails on a duplicate name, an unknown type or doctor, an unknown field, or `audit: false` with no reason.
+
+To see who a push to `main` would dispatch to, run the filter the workflow uses:
+
+```bash
+jq -r -f fleet/propagate.jq fleet.json
+```
+
+The **Propagate to fleet** workflow can also be started by hand. Its `dry-run` input is on by default and prints the list without dispatching.
+
 ## MCP deploys
 
 A push to `main` runs CI on a GitHub runner. If it passes, a self-hosted runner on the server calls one of these scripts. They are installed on the servers, so changing them here needs a reinstall there.
@@ -277,7 +320,7 @@ git commit -m "chore(deps): update shared-tooling"
 
 ## Development
 
-Changes to this repo automatically propagate when consumers run `git submodule update --remote`.
+Changes to this repo automatically propagate when consumers run `git submodule update --remote`. A push to `main` also sends a `bump-shared-tooling` dispatch to the repos in the [fleet manifest](#fleet-manifest).
 Tag releases for stability if needed.
 
 ## License

@@ -3,6 +3,15 @@ name: Propagate to fleet
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Print the repo list from fleet.json without dispatching"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   dispatch:
@@ -13,79 +22,26 @@ jobs:
       - name: Dispatch bump event to all consumers
         env:
           GH_TOKEN: ${{ secrets.FLEET_PAT }}
+          DRY_RUN: ${{ inputs.dry-run || 'false' }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          REPOS=(
-            5etools-mcp
-            Boss-Effect-Reminder
-            Death-Effect-Reminder
-            Foundry-Module-Template
-            Me-Beloved-SHIP
-            Pirate-Borg-Crew-and-Ship-Manager
-            Weapon-Mastery-Effects-Reminder
-            alpha-5-bot
-            brightbeard-adventure-module
-            cabin-fever-classes-module
-            chaos-survival-mode
-            character-vault-web
-            death-effect-reminder-dnd5e
-            death-effect-reminder-pf2e
-            death-effect-reminder-pirateborg
-            death-ledger
-            digi-dm-screen
-            easy-experience-5e
-            easy-loot
-            farsight-importer-ext
-            fh-actually-private-rolls
-            foundry-adventure-module-template
-            foundry-character-vault-module
-            foundry-hiscores
-            foundry-hiscores-pirateborg
-            foundry-mcp
-            foundry-mob-actor
-            futurehax-cms
-            futurehax-module-doctor
-            futurehax-next-doctor
-            futurehax-website
-            item-piles-pirateborg-module
-            itch-mcp
-            jolly-rogenerator
-            jolly-rogenerator-classes-module
-            jr-foundry-bridge
-            kill-ledger
-            lemonsqueezy-mcp
-            mcg-mcp
-            monster-card-generator
-            nextjs-webapp-template
-            night-of-the-drac-o-lantern-module
-            obsidian-homebrewery-renderer
-            oh-you-dead
-            patreon-mcp
-            pb-combat-helper-overlay
-            pb-dice-themes
-            pb-job-board
-            pb-naval-combat-overlay
-            pb-ready-set-roll
-            pb-shanty-engine
-            pb-storm-generator
-            pb-suite-manager
-            pb-tavern-plus
-            pb-wind-manager
-            pirate-borg-content-importer-module
-            pirate-borg-loot-sheet-npc
-            pirate-borg-tools-mcp
-            player-perspective
-            saltwater-sacrament-module
-            scattered-seafloor-module
-            selective-sight
-            soft-lights
-            token-layers
-            zordon
-          )
+          # The repo list lives in fleet.json; entries with "propagate": false are skipped.
+          ORG="$(jq -r '.org' fleet.json)"
+          mapfile -t REPOS < <(jq -r -f fleet/propagate.jq fleet.json)
+          if [ "${#REPOS[@]}" -eq 0 ]; then
+            echo "fleet.json produced an empty repo list"
+            exit 1
+          fi
 
-          COMMIT_SHA="${{ github.sha }}"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run. Would dispatch bump-shared-tooling ($COMMIT_SHA) to ${#REPOS[@]} repos:"
+            printf '%s\n' "${REPOS[@]}"
+            exit 0
+          fi
+
           for repo in "${REPOS[@]}"; do
-            echo "Dispatching to FutureHax/$repo..."
-            gh api "repos/FutureHax/$repo/dispatches" \
+            echo "Dispatching to $ORG/$repo..."
+            gh api "repos/$ORG/$repo/dispatches" \
               -f event_type=bump-shared-tooling \
               -f "client_payload[sha]=$COMMIT_SHA" \
               || echo "  WARN: dispatch failed for $repo"
