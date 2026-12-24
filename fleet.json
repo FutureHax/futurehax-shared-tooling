@@ -63,7 +63,14 @@
       "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
       "propagate": false
     },
-    { "repo": "foundry-hiscores-pirateborg", "type": "foundry-module", "doctor": "module" },
+    {
+      "repo": "foundry-hiscores-pirateborg",
+      "type": "foundry-module",
+      "doctor": "module",
+      "audit": false,
+      "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
+      "propagate": false
+    },
     { "repo": "foundry-mcp", "type": "mcp-server", "doctor": null },
     { "repo": "foundry-mob-actor", "type": "foundry-module", "doctor": "module" },
     { "repo": "Foundry-Module-Template", "type": "template", "doctor": "module" },
