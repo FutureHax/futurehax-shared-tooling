@@ -1,3 +1,16 @@
+## What's New in v1.10.0
+
+Internal improvements and stability fixes.
+
+---
+
+# [1.10.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.9.0...v1.10.0) (2026-12-24)
+
+
+### Features
+
+* **scripts:** add migrate-workflow-refs and stop auditing an archived repo ([#22](https://github.com/FutureHax/futurehax-shared-tooling/issues/22)) ([3e4c15f](https://github.com/FutureHax/futurehax-shared-tooling/commit/3e4c15f9337636ec734df4bd5d4495b9cb87c47e))
+
 ## What's New in v1.9.0
 
 - Added a feature to list every module and Next.js repository with an audit filter for easier management.
