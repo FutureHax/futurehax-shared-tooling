@@ -69,3 +69,23 @@ test("propagate.jq lists every repo that does not opt out", (t) => {
   const expected = manifest.repos.filter((r) => r.propagate !== false).map((r) => r.repo);
   assert.deepEqual(jq.stdout.trim().split("\n"), expected);
 });
+
+for (const doctor of ["module", "next"]) {
+  test(`audit.jq lists every ${doctor} repo that does not opt out`, (t) => {
+    const jq = spawnSync(
+      "jq",
+      ["-r", "--arg", "doctor", doctor, "-f", path.join(__dirname, "audit.jq"), manifestPath],
+      {
+        encoding: "utf8",
+      },
+    );
+    if (jq.error && jq.error.code === "ENOENT") {
+      t.skip("jq is not installed");
+      return;
+    }
+    assert.equal(jq.status, 0, jq.stderr);
+    const expected = manifest.repos.filter((r) => r.doctor === doctor && r.audit !== false).map((r) => r.repo);
+    assert.ok(expected.length > 0);
+    assert.deepEqual(jq.stdout.trim().split("\n"), expected);
+  });
+}
