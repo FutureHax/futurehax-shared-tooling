@@ -208,7 +208,7 @@ tasks:
 
 ## Fleet manifest
 
-`fleet.json` is the one list of FutureHax repos that fleet automation reads. `.github/workflows/propagate.yml` builds its dispatch list from it, and the doctor compliance audits are moving to it in place of their own exclude lists.
+`fleet.json` is the one list of FutureHax repos that fleet automation reads. `.github/workflows/propagate.yml` builds its dispatch list from it. The module-doctor and next-doctor compliance audits read it too: each audits the entries for its own `doctor` and skips `audit: false`. A repo that is not listed is not audited, so the audits print a warning for any module or Next.js repo they find outside the list.
 
 ```json
 {
@@ -245,6 +245,13 @@ To see who a push to `main` would dispatch to, run the filter the workflow uses:
 
 ```bash
 jq -r -f fleet/propagate.jq fleet.json
+```
+
+To see which repos a compliance audit covers:
+
+```bash
+jq -r --arg doctor module -f fleet/audit.jq fleet.json
+jq -r --arg doctor next -f fleet/audit.jq fleet.json
 ```
 
 The **Propagate to fleet** workflow can also be started by hand. Its `dry-run` input is on by default and prints the list without dispatching.
