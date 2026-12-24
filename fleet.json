@@ -98,7 +98,14 @@
       "reason": "Doctor tool repo, not an audit target.",
       "propagate": false
     },
-    { "repo": "futurehax-links", "type": "next-app", "doctor": "next", "propagate": false },
+    {
+      "repo": "futurehax-links",
+      "type": "next-app",
+      "doctor": null,
+      "audit": false,
+      "reason": "A separate project. It is kept out of fleet audits, rollouts and shared-tooling dispatches.",
+      "propagate": false
+    },
     {
       "repo": "futurehax-module-doctor",
       "type": "node",
