@@ -377,6 +377,24 @@ With `--json` (or `DOCTOR_JSON=1`) everything human-readable goes to stderr, inc
 
 A template that must also work without the submodule sources the library when `.shared-tooling/scripts/doctor-lib.sh` exists and otherwise defines the functions it calls inline, with the same arguments.
 
+## Workflow refs
+
+`scripts/migrate-workflow-refs.mjs` moves a repo's workflow callers from `@main` to the `v1` tag of the shared FutureHax workflows.
+
+```bash
+node .shared-tooling/scripts/migrate-workflow-refs.mjs          # this repo
+node .shared-tooling/scripts/migrate-workflow-refs.mjs ../other # another repo
+node .shared-tooling/scripts/migrate-workflow-refs.mjs --check  # exit 1 if anything would change
+```
+
+In every `.github/workflows/*.yml` it:
+
+- changes `FutureHax/github-workflows/...@main` to `@v1`, and does the same for the reusable workflows and root action of the four doctor repos
+- moves module-doctor callers of the legacy `doctor-check.yml` to `doctor-check-v2.yml`
+- removes a `commons_doctor_version:` override, and the `with:` block if that leaves it empty, so the workflow's own default applies
+
+It leaves a ref pinned to a commit or to another tag, any other repo's workflows (the shared secret scan among them) and commented-out lines. Running it twice changes nothing.
+
 ## Agent rules
 
 `scripts/sync-agent-rules.mjs` generates Claude Code rules from Cursor rules, so a repo keeps one source. Claude Code does not read `.cursor/rules`.
