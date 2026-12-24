@@ -35,6 +35,14 @@
     { "repo": "death-effect-reminder-dnd5e", "type": "foundry-module", "doctor": "module" },
     { "repo": "death-effect-reminder-pf2e", "type": "foundry-module", "doctor": "module" },
     { "repo": "death-effect-reminder-pirateborg", "type": "foundry-module", "doctor": "module" },
+    {
+      "repo": "death-effect-reminder-system-template",
+      "type": "template",
+      "doctor": null,
+      "audit": false,
+      "reason": "Minimal copy-and-edit starter: module.json at the repo root, no package.json and no foundry_vtt folder, so the shared CI and the doctor have nothing to run on.",
+      "propagate": false
+    },
     { "repo": "death-ledger", "type": "foundry-module", "doctor": "module" },
     { "repo": "digi-dm-screen", "type": "kmp-app", "doctor": "kmp" },
     { "repo": "discord-bot-template", "type": "template", "doctor": null },
