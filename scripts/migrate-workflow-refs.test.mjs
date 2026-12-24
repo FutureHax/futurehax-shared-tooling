@@ -101,6 +101,58 @@ test("keeps a with block that still has another input", () => {
   }
 });
 
+test("removes a with block that holds only the override and comments", () => {
+  const before = [
+    "    uses: FutureHax/futurehax-next-doctor/.github/workflows/doctor-check-v2.yml@v1",
+    "    with: # inputs",
+    "      # pin commons-doctor",
+    "",
+    '      commons_doctor_version: "^0.4.0" # old',
+    "",
+    "    secrets: inherit",
+    "",
+  ].join("\n");
+  assert.equal(
+    migrateWorkflow(before),
+    [
+      "    uses: FutureHax/futurehax-next-doctor/.github/workflows/doctor-check-v2.yml@v1",
+      "",
+      "    secrets: inherit",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("leaves an input declaration and a block value alone", () => {
+  const declaration = [
+    "on:",
+    "  workflow_call:",
+    "    inputs:",
+    "      commons_doctor_version:",
+    "        type: string",
+    '        default: "latest"',
+    "",
+  ].join("\n");
+  assert.equal(migrateWorkflow(declaration), declaration);
+
+  const scalarUnderInputs = ["    inputs:", "      commons_doctor_version: latest", ""].join("\n");
+  assert.equal(migrateWorkflow(scalarUnderInputs), scalarUnderInputs);
+
+  const blockValue = ["    with:", "      commons_doctor_version: >-", "        ^0.5.0", ""].join("\n");
+  assert.equal(migrateWorkflow(blockValue), blockValue);
+});
+
+test("runs when it is invoked through a symlink", (t) => {
+  const repo = makeRepo(t, {
+    "ci.yml": "    uses: FutureHax/github-workflows/.github/workflows/foundry-module-ci.yml@main\n",
+  });
+  const link = path.join(repo, "linked.mjs");
+  fs.symlinkSync(SCRIPT, link);
+  const run = spawnSync(process.execPath, [link, repo, "--check"], { encoding: "utf8" });
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /would update/);
+});
+
 test("keeps CRLF line endings and is idempotent", () => {
   const before = "    uses: FutureHax/github-workflows/.github/workflows/ci.yml@main\r\n    secrets: inherit\r\n";
   const once = migrateWorkflow(before);

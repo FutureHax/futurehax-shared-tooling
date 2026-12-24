@@ -30,56 +30,82 @@ const REUSABLE = new RegExp(
 const ROOT_ACTION = new RegExp(`(uses:\\s*FutureHax/${DOCTORS})@main(?![A-Za-z0-9._/-])`, "g");
 const LEGACY_MODULE_DOCTOR =
   /(FutureHax\/futurehax-module-doctor\/\.github\/workflows\/)doctor-check\.yml(@(?:main|v1)(?![A-Za-z0-9._/-]))/g;
-const COMMONS_OVERRIDE = /^[ \t]*commons_doctor_version:.*$/;
+// A one-line scalar override. A block or nested value is not touched.
+const COMMONS_OVERRIDE = /^[ \t]*commons_doctor_version:[ \t]*[^\s#|>{[][^#]*?(?:[ \t]+#.*)?$/;
+const WITH_KEY = /^[ \t]*with:[ \t]*(?:#.*)?$/;
 
 /** Returns the migrated text of one workflow file. */
 export function migrateWorkflow(text) {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const lines = text.split(/\r?\n/);
-  const out = [];
+  const drop = new Set();
   for (const [index, line] of lines.entries()) {
-    if (isComment(line)) {
-      out.push(line);
-      continue;
+    if (!COMMONS_OVERRIDE.test(line)) continue;
+    const parent = parentOf(lines, index);
+    // Only a caller's `with:` input is an override. An input declaration
+    // under `inputs:` has the same key and must stay.
+    if (parent === -1 || !WITH_KEY.test(lines[parent])) continue;
+    drop.add(index);
+    if (blockIsEmpty(lines, parent, drop)) {
+      for (let i = parent; i < blockEnd(lines, parent); i += 1) drop.add(i);
     }
-    if (COMMONS_OVERRIDE.test(line)) {
-      dropEmptyWith(out, lines, index);
-      continue;
-    }
-    out.push(
-      line
-        .replace(LEGACY_MODULE_DOCTOR, "$1doctor-check-v2.yml$2")
-        .replace(REUSABLE, "$1@v1")
-        .replace(ROOT_ACTION, "$1@v1"),
-    );
   }
-  return out.join(eol);
+  return lines
+    .filter((_, index) => !drop.has(index))
+    .map((line) =>
+      isComment(line)
+        ? line
+        : line
+            .replace(LEGACY_MODULE_DOCTOR, "$1doctor-check-v2.yml$2")
+            .replace(REUSABLE, "$1@v1")
+            .replace(ROOT_ACTION, "$1@v1"),
+    )
+    .join(eol);
 }
 
 function isComment(line) {
   return /^[ \t]*#/.test(line);
 }
 
+function isBlankOrComment(line) {
+  return line.trim() === "" || isComment(line);
+}
+
 function indentOf(line) {
   return line.match(/^[ \t]*/)[0].length;
 }
 
-/**
- * When the removed line was the only key under `with:`, removes that `with:`
- * line too. `out` ends with the lines before the removed one.
- */
-function dropEmptyWith(out, lines, removedIndex) {
-  const last = out.length - 1;
-  if (last < 0 || !/^[ \t]*with:[ \t]*$/.test(out[last])) return;
-  const withIndent = indentOf(out[last]);
-  for (let i = removedIndex + 1; i < lines.length; i += 1) {
-    const next = lines[i];
-    if (next.trim() === "" || isComment(next)) continue;
-    // Another key at a deeper indent means `with:` still has content.
-    if (indentOf(next) > withIndent) return;
-    break;
+/** Index of the nearest line above `index` with a smaller indent, or -1. */
+function parentOf(lines, index) {
+  const indent = indentOf(lines[index]);
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (isBlankOrComment(lines[i])) continue;
+    if (indentOf(lines[i]) < indent) return i;
   }
-  out.pop();
+  return -1;
+}
+
+/**
+ * Index just past the block that `parent` opens. Trailing blank lines and
+ * comments belong to whatever follows, so they are left out.
+ */
+function blockEnd(lines, parent) {
+  const indent = indentOf(lines[parent]);
+  let end = parent + 1;
+  for (let i = parent + 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "") continue;
+    if (indentOf(lines[i]) <= indent) break;
+    end = i + 1;
+  }
+  return end;
+}
+
+/** True when nothing but dropped lines, comments and blanks is left under `parent`. */
+function blockIsEmpty(lines, parent, drop) {
+  for (let i = parent + 1; i < blockEnd(lines, parent); i += 1) {
+    if (!drop.has(i) && !isBlankOrComment(lines[i])) return false;
+  }
+  return true;
 }
 
 /** Migrates every workflow file of `repo`. Returns the relative paths that changed (or would). */
@@ -123,6 +149,8 @@ function main(argv) {
   return check && changed.length > 0 ? 1 : 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Compare real paths: Node resolves the main module through symlinks.
+const invoked = process.argv[1] && fs.existsSync(process.argv[1]) ? fs.realpathSync(process.argv[1]) : "";
+if (invoked === fs.realpathSync(fileURLToPath(import.meta.url))) {
   process.exitCode = main(process.argv.slice(2));
 }
