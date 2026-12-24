@@ -1,3 +1,16 @@
+## What's New in v1.9.0
+
+- Added a feature to list every module and Next.js repository with an audit filter for easier management.
+
+---
+
+# [1.9.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.8.1...v1.9.0) (2026-12-24)
+
+
+### Features
+
+* **fleet:** list every module and Next.js repo and add the audit filter ([#21](https://github.com/FutureHax/futurehax-shared-tooling/issues/21)) ([4a27021](https://github.com/FutureHax/futurehax-shared-tooling/commit/4a27021cc796ce7cfd42b07fe0b08f81b385ef79))
+
 ## What's New in v1.8.1
 
 - Fixed issues with reading linked rules, multi-line globs, and YAML comments in sync-agent-rules.
