@@ -29,7 +29,12 @@ fail() {
 }
 
 [ -n "$BRANCH" ] || fail "no branch given (set BRANCH or GITHUB_REF_NAME)"
-TOOLING="$(cd "$TOOLING" && pwd)" || fail "tooling checkout not found"
+TOOLING="$(cd "$TOOLING" && pwd -P)" || fail "tooling checkout not found"
+# The consumer checkout is reset below, so tooling kept inside it could be
+# replaced by files the consumer tracks.
+case "$TOOLING/" in
+  "$(pwd -P)"/*) fail "the tooling checkout must be outside the consumer repo" ;;
+esac
 
 if [ -z "$SHA" ]; then
   SHA="$(git -C "$TOOLING" rev-parse origin/main)"
@@ -60,6 +65,27 @@ materialize() {
   fi
 }
 
+# A rule source may be a link. It is copied into .claude/rules and pushed, so
+# it must point at a rule file or into the submodule, never at .git or outside.
+check_rule_sources() {
+  local root rules tooling source real
+  root="$(pwd -P)"
+  rules="$root/.cursor/rules"
+  tooling="$(cd "$SUBMODULE" && pwd -P)"
+  for source in .cursor/rules/*.mdc; do
+    [ -e "$source" ] || [ -L "$source" ] || continue
+    real="$(realpath -e "$source" 2> /dev/null)" || fail "rule source $source does not resolve"
+    [ -f "$real" ] || fail "rule source $source is not a file"
+    case "$real" in
+      "$rules"/* | "$tooling"/*) ;;
+      *) fail "rule source $source points outside the rules folder and the submodule" ;;
+    esac
+    case "$real" in
+      */.git | */.git/*) fail "rule source $source points into git's own files" ;;
+    esac
+  done
+}
+
 attempt=1
 while [ "$attempt" -le "$ATTEMPTS" ]; do
   git fetch -q origin "$BRANCH"
@@ -68,6 +94,12 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
   entry="$(git ls-tree HEAD "$SUBMODULE")"
   [ "$(echo "$entry" | awk '{print $1}')" = 160000 ] || fail "$SUBMODULE is not a submodule in this repo"
   current="$(echo "$entry" | awk '{print $3}')"
+
+  # A newer run may have pinned a commit this checkout of shared-tooling has
+  # not seen yet. Fetch before comparing, or the pin could move backwards.
+  if ! git -C "$TOOLING" cat-file -e "$current^{commit}" 2> /dev/null; then
+    git -C "$TOOLING" fetch -q origin main
+  fi
 
   target="$SHA"
   if [ "$current" != "$SHA" ] && git -C "$TOOLING" merge-base --is-ancestor "$SHA" "$current" 2> /dev/null; then
@@ -79,6 +111,7 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
 
   if [ -d .claude/rules ] && [ -d .cursor/rules ]; then
     SHA="$target" materialize
+    check_rule_sources
     node "$TOOLING/scripts/sync-agent-rules.mjs" . --quiet
     git add -A .claude/rules
   fi

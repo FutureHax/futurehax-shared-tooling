@@ -27,17 +27,12 @@ jobs:
       - name: Check out the consumer repo
         uses: actions/checkout@v6
 
-      - name: Check out shared-tooling
-        uses: actions/checkout@v6
-        with:
-          repository: FutureHax/futurehax-shared-tooling
-          ref: main
-          fetch-depth: 0
-          path: .bump-tooling
-          persist-credentials: false
+      # Kept outside the consumer checkout, which the script resets.
+      - name: Fetch shared-tooling
+        run: git clone -q https://github.com/FutureHax/futurehax-shared-tooling.git "$RUNNER_TEMP/shared-tooling"
 
       - name: Move the pin
         env:
           TARGET_SHA: ${{ inputs.sha }}
           BRANCH: ${{ github.ref_name }}
-        run: bash .bump-tooling/scripts/bump-consumer.sh .bump-tooling "$TARGET_SHA"
+        run: bash "$RUNNER_TEMP/shared-tooling/scripts/bump-consumer.sh" "$RUNNER_TEMP/shared-tooling" "$TARGET_SHA"
