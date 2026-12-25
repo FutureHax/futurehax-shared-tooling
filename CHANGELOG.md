@@ -1,3 +1,16 @@
+## What's New in v1.11.0
+
+Internal improvements and stability fixes.
+
+---
+
+# [1.11.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.10.0...v1.11.0) (2026-12-25)
+
+
+### Features
+
+* **taskfile:** drop the devcontainer tasks ([#26](https://github.com/FutureHax/futurehax-shared-tooling/issues/26)) ([4cfc214](https://github.com/FutureHax/futurehax-shared-tooling/commit/4cfc21490896ffa62436ee4d16daa7be33ea157b))
+
 ## What's New in v1.10.0
 
 Internal improvements and stability fixes.
