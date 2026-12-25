@@ -21,7 +21,8 @@ permissions:
 jobs:
   dispatch:
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # No check on how the Release run ended: it can fail after it has pushed
+    # the release commit and tag. The tag is what decides below.
     steps:
       - uses: actions/checkout@v6
         with:
