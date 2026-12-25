@@ -180,7 +180,14 @@
     { "repo": "selective-sight", "type": "foundry-module", "doctor": "module" },
     { "repo": "skill-challenge", "type": "foundry-module", "doctor": "module" },
     { "repo": "skill-challenge-pirateborg", "type": "foundry-module", "doctor": "module" },
-    { "repo": "soft-lights", "type": "foundry-module", "doctor": "module" },
+    {
+      "repo": "soft-lights",
+      "type": "foundry-module",
+      "doctor": "module",
+      "audit": false,
+      "reason": "Archived on GitHub, so it is read-only and rejects dispatches.",
+      "propagate": false
+    },
     { "repo": "stream-widgets", "type": "foundry-module", "doctor": "module" },
     { "repo": "stream-widgets-dnd5e", "type": "foundry-module", "doctor": "module", "propagate": false },
     { "repo": "stream-widgets-pirateborg", "type": "foundry-module", "doctor": "module", "propagate": false },
