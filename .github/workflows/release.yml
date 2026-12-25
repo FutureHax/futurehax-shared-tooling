@@ -42,9 +42,12 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --tags --force --quiet origin
-          newest=$(git tag --list 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          git fetch --quiet origin main
+          # Only a release that is on main counts: a version tag pushed onto
+          # any other commit must never become v1.
+          newest=$(git tag --list 'v[0-9]*' --merged origin/main | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
           if [ -z "$newest" ]; then
-            echo "No release tag yet; nothing to move."
+            echo "No release tag on main yet; nothing to move."
             exit 0
           fi
           major="${newest%%.*}"
