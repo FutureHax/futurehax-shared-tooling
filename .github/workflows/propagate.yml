@@ -1,7 +1,12 @@
 name: Propagate to fleet
 
+# Sends the fleet a bump only when a release was cut. Runs after each Release
+# run on main and dispatches the release commit if that run made one, so docs
+# and chore merges do not touch the fleet.
 on:
-  push:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -16,14 +21,43 @@ permissions:
 jobs:
   dispatch:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Find the release commit
+        id: release
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSHED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # The release commit is the tagged commit semantic-release adds on top
+          # of the pushed one. A run started by hand sends the latest release.
+          git fetch -q --tags origin
+          TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*' origin/main 2>/dev/null || true)"
+          if [ -z "$TAG" ]; then
+            echo "No release tag on main; nothing to send."
+            exit 0
+          fi
+          RELEASE_SHA="$(git rev-parse "$TAG^{commit}")"
+          if [ "$EVENT" = "workflow_run" ] && [ "$(git rev-parse "$RELEASE_SHA^")" != "$PUSHED_SHA" ]; then
+            echo "The Release run for $PUSHED_SHA cut no release (latest is $TAG); nothing to send."
+            exit 0
+          fi
+          echo "Release $TAG at $RELEASE_SHA"
+          echo "sha=$RELEASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch bump event to all consumers
+        if: steps.release.outputs.sha != ''
         env:
           GH_TOKEN: ${{ secrets.FLEET_PAT }}
           DRY_RUN: ${{ inputs.dry-run || 'false' }}
-          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_SHA: ${{ steps.release.outputs.sha }}
+          TAG: ${{ steps.release.outputs.tag }}
         run: |
           # The repo list lives in fleet.json; entries with "propagate": false are skipped.
           ORG="$(jq -r '.org' fleet.json)"
@@ -34,7 +68,7 @@ jobs:
           fi
 
           if [ "$DRY_RUN" = "true" ]; then
-            echo "Dry run. Would dispatch bump-shared-tooling ($COMMIT_SHA) to ${#REPOS[@]} repos:"
+            echo "Dry run. Would dispatch bump-shared-tooling ($TAG, $COMMIT_SHA) to ${#REPOS[@]} repos:"
             printf '%s\n' "${REPOS[@]}"
             exit 0
           fi
@@ -46,4 +80,4 @@ jobs:
               -f "client_payload[sha]=$COMMIT_SHA" \
               || echo "  WARN: dispatch failed for $repo"
           done
-          echo "Done. Dispatched to ${#REPOS[@]} repos."
+          echo "Done. Dispatched $TAG to ${#REPOS[@]} repos."

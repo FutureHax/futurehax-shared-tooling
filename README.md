@@ -241,7 +241,7 @@ node --test fleet/*.test.cjs
 
 CI runs the same test. It fails on a duplicate name, an unknown type or doctor, an unknown field, or `audit: false` with no reason.
 
-To see who a push to `main` would dispatch to, run the filter the workflow uses:
+To see who a release would dispatch to, run the filter the workflow uses:
 
 ```bash
 jq -r -f fleet/propagate.jq fleet.json
@@ -434,7 +434,9 @@ git commit -m "chore(deps): update shared-tooling"
 
 ### Automatic bumps
 
-A push to `main` here sends a `bump-shared-tooling` dispatch, with the new commit, to every repo in the [fleet manifest](#fleet-manifest) that has not set `propagate: false`. Each repo answers with `.github/workflows/bump-shared-tooling.yml`, a short caller copied from `templates/bump-shared-tooling.yml`. The work is done here, in `.github/workflows/bump-consumer.yml` and `scripts/bump-consumer.sh`, so a fix lands once for the whole fleet.
+A release here sends a `bump-shared-tooling` dispatch, with the release commit, to every repo in the [fleet manifest](#fleet-manifest) that has not set `propagate: false`. Each repo answers with `.github/workflows/bump-shared-tooling.yml`, a short caller copied from `templates/bump-shared-tooling.yml`. The work is done here, in `.github/workflows/bump-consumer.yml` and `scripts/bump-consumer.sh`, so a fix lands once for the whole fleet.
+
+The dispatch goes out when a merge cuts a release (a `feat` or `fix`, for example), not on every push: `.github/workflows/propagate.yml` runs after each Release run and sends the release commit if that run made one. A docs or chore merge, a change to `fleet.json` included, waits for the next release. To send the latest release again, for example after switching a repo on, run "Propagate to fleet" by hand with `dry-run` off.
 
 The bump:
 
@@ -448,7 +450,7 @@ The push uses the workflow's own token, so it does not start the repo's CI. A bu
 
 ## Development
 
-A push to `main` reaches the fleet through [automatic bumps](#automatic-bumps); a repo that is switched off in the manifest is updated by hand, as shown under [Updating](#updating). Releases are tagged `v1.x.y`.
+A release reaches the fleet through [automatic bumps](#automatic-bumps); a repo that is switched off in the manifest is updated by hand, as shown under [Updating](#updating). Releases are tagged `v1.x.y`.
 
 ## License
 
