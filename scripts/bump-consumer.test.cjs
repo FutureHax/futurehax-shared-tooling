@@ -262,10 +262,11 @@ test("keeps a pin that this checkout of shared-tooling has not seen yet", () => 
   }
 });
 
-for (const [name, target] of [
+for (const [name, target, file = "leak.mdc"] of [
   ["git's config", "../../.git/config"],
   ["a file outside the repo", "../../../outside.txt"],
   ["a tracked file outside the rules folder", "../../README.md"],
+  ["git's config, from a hidden file name", "../../.git/config", ".leak.mdc"],
 ]) {
   test(`refuses a rule source that links to ${name}`, () => {
     const fx = fixture({ rules: true });
@@ -273,14 +274,14 @@ for (const [name, target] of [
       write(path.join(fx.root, "outside.txt"), "outside\n");
       const other = path.join(fx.root, "other");
       git(fx.root, "clone", "-q", fx.consumerOrigin, other);
-      fs.symlinkSync(target, path.join(other, ".cursor", "rules", "leak.mdc"));
+      fs.symlinkSync(target, path.join(other, ".cursor", "rules", file));
       git(other, "add", "-A");
       git(other, "commit", "-q", "-m", "add a link");
       git(other, "push", "-q", "origin", "main");
 
       const result = bump(fx, fx.commits.two);
       assert.notEqual(result.status, 0);
-      assert.match(result.stderr, /rule source .cursor\/rules\/leak.mdc/);
+      assert.match(result.stderr, /rule source .cursor\/rules\/\.?leak.mdc/);
       assert.equal(pin(fx), fx.commits.one);
       assert.equal(subject(fx), "add a link");
     } finally {
@@ -288,6 +289,24 @@ for (const [name, target] of [
     }
   });
 }
+
+test("a rule link whose target is missing does not stop the bump", () => {
+  const fx = fixture({ rules: true });
+  try {
+    const other = path.join(fx.root, "other");
+    git(fx.root, "clone", "-q", fx.consumerOrigin, other);
+    fs.symlinkSync("../../.shared-tooling/rules/gone.mdc", path.join(other, ".cursor", "rules", "gone.mdc"));
+    git(other, "add", "-A");
+    git(other, "commit", "-q", "-m", "add a stale link");
+    git(other, "push", "-q", "origin", "main");
+
+    const result = bump(fx, fx.commits.two);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(pin(fx), fx.commits.two);
+  } finally {
+    cleanup(fx);
+  }
+});
 
 test("refuses a tooling checkout inside the consumer repo", () => {
   const fx = fixture();

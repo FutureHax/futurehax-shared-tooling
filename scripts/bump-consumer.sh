@@ -72,9 +72,10 @@ check_rule_sources() {
   root="$(pwd -P)"
   rules="$root/.cursor/rules"
   tooling="$(cd "$SUBMODULE" && pwd -P)"
-  for source in .cursor/rules/*.mdc; do
-    [ -e "$source" ] || [ -L "$source" ] || continue
-    real="$(realpath -e "$source" 2> /dev/null)" || fail "rule source $source does not resolve"
+  # find, not a glob: a glob skips names that start with a dot.
+  while IFS= read -r -d "" source; do
+    # A link whose target is missing is skipped by the generator too.
+    real="$(realpath -e "$source" 2> /dev/null)" || continue
     [ -f "$real" ] || fail "rule source $source is not a file"
     case "$real" in
       "$rules"/* | "$tooling"/*) ;;
@@ -83,7 +84,7 @@ check_rule_sources() {
     case "$real" in
       */.git | */.git/*) fail "rule source $source points into git's own files" ;;
     esac
-  done
+  done < <(find .cursor/rules -name "*.mdc" -print0)
 }
 
 attempt=1
