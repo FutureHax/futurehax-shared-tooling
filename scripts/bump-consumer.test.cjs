@@ -308,6 +308,29 @@ test("a rule link whose target is missing does not stop the bump", () => {
   }
 });
 
+test("refuses a rules folder that is itself a link", () => {
+  const fx = fixture({ rules: true });
+  try {
+    const other = path.join(fx.root, "other");
+    git(fx.root, "clone", "-q", fx.consumerOrigin, other);
+    write(path.join(other, "elsewhere", "plain.mdc"), "plain\n");
+    fs.symlinkSync("../.git/config", path.join(other, "elsewhere", "leak.mdc"));
+    fs.rmSync(path.join(other, ".cursor", "rules"), { recursive: true, force: true });
+    fs.symlinkSync("../elsewhere", path.join(other, ".cursor", "rules"));
+    git(other, "add", "-A");
+    git(other, "commit", "-q", "-m", "link the rules folder");
+    git(other, "push", "-q", "origin", "main");
+
+    const result = bump(fx, fx.commits.two);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /\.cursor\/rules is a link/);
+    assert.equal(pin(fx), fx.commits.one);
+    assert.equal(subject(fx), "link the rules folder");
+  } finally {
+    cleanup(fx);
+  }
+});
+
 test("refuses a tooling checkout inside the consumer repo", () => {
   const fx = fixture();
   try {

@@ -68,7 +68,12 @@ materialize() {
 # A rule source may be a link. It is copied into .claude/rules and pushed, so
 # it must point at a rule file or into the submodule, never at .git or outside.
 check_rule_sources() {
-  local root rules tooling source real
+  local root rules tooling source real folder
+  # The folders themselves must be real: a linked folder would be read, or
+  # written, somewhere this check does not look.
+  for folder in .cursor .cursor/rules .claude .claude/rules; do
+    [ ! -L "$folder" ] || fail "$folder is a link; rules are not regenerated through linked folders"
+  done
   root="$(pwd -P)"
   rules="$root/.cursor/rules"
   tooling="$(cd "$SUBMODULE" && pwd -P)"
