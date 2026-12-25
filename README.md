@@ -438,7 +438,7 @@ A release here sends a `bump-shared-tooling` dispatch, with the release commit, 
 
 The dispatch goes out when a merge cuts a release (a `feat` or `fix`, for example), not on every push: `.github/workflows/propagate.yml` runs after each Release run and sends the release commit if that run made one. A docs or chore merge, a change to `fleet.json` included, waits for the next release. To send the latest release again, for example after switching a repo on, run "Propagate to fleet" by hand with `dry-run` off.
 
-Callers use the workflow at `@v1`. The Release workflow points `v1` at each new `v1.x.y` release, and the bump script is run from the newest release too, so a commit on `main` that has not been released is never run in a consumer repo.
+Callers use the workflow at `@v1`. The Release workflow points `v1` at each new `v1.x.y` release, and the workflow runs the bump script from its own commit, so a commit on `main` that has not been released is never run in a consumer repo.
 
 The bump:
 
