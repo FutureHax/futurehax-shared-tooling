@@ -137,6 +137,20 @@ test("uses the tip of main when no commit is given", () => {
   }
 });
 
+test("uses the newest release when no commit is given and main is ahead of it", () => {
+  const fx = fixture();
+  try {
+    git(fx.tooling, "tag", "v1.0.0", fx.commits.one);
+    git(fx.tooling, "tag", "v1.10.0", fx.commits.two);
+    git(fx.tooling, "tag", "v1.9.0", fx.commits.one);
+    const result = bump(fx, "");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(pin(fx), fx.commits.two);
+  } finally {
+    cleanup(fx);
+  }
+});
+
 test("makes no commit when the pin is already there", () => {
   const fx = fixture();
   try {

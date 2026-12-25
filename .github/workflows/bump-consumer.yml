@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       sha:
-        description: "The shared-tooling commit to pin. Empty means the tip of main."
+        description: "The shared-tooling commit to pin. Empty means the newest release."
         type: string
         required: false
         default: ""

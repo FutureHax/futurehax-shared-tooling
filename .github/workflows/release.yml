@@ -9,6 +9,11 @@ permissions:
   issues: write
   pull-requests: write
 
+# One release at a time, so an older run cannot move the major tag back.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
   HUSKY: "0"
 
@@ -35,3 +40,28 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Consumers call this repo's reusable workflows at @v1. Point v1 at the
+      # newest vX.Y.Z release so they pick a release up, never a plain commit.
+      - name: Move the major tag
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet origin
+          git fetch --quiet origin main
+          # Only a release that is on main counts: a version tag pushed onto
+          # any other commit must never become v1.
+          newest=$(git tag --list 'v[0-9]*' --merged origin/main | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -z "$newest" ]; then
+            echo "No release tag on main yet; nothing to move."
+            exit 0
+          fi
+          major="${newest%%.*}"
+          target=$(git rev-parse "${newest}^{commit}")
+          current=$(git rev-parse -q --verify "refs/tags/${major}^{commit}" || true)
+          if [ "$current" = "$target" ]; then
+            echo "${major} is already at ${newest}."
+            exit 0
+          fi
+          git tag --force "$major" "$target"
+          git push --force origin "refs/tags/${major}"
+          echo "Moved ${major} to ${newest} (${target})." | tee -a "$GITHUB_STEP_SUMMARY"
