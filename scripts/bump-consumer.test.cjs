@@ -205,6 +205,39 @@ test("regenerates Claude rules from the pinned content in the same commit", () =
   }
 });
 
+test("moves an initialized submodule, and can do it twice", () => {
+  const fx = fixture({ rules: true });
+  try {
+    git(fx.consumer, "submodule", "update", "-q", "--init", ".shared-tooling");
+    assert.equal(bump(fx, fx.commits.two).status, 0);
+    const result = bump(fx, fx.commits.three);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(pin(fx), fx.commits.three);
+    assert.match(git(fx.consumerOrigin, "show", `${fx.branch}:.claude/rules/shared.md`), /third/);
+  } finally {
+    cleanup(fx);
+  }
+});
+
+test("redoes the bump when the push is rejected", () => {
+  const fx = fixture({ rules: true });
+  try {
+    // The first push is refused once, as if the branch had moved meanwhile.
+    const hook = path.join(fx.consumerOrigin, "hooks", "pre-receive");
+    const flag = path.join(fx.root, "refused-once");
+    fs.writeFileSync(hook, `#!/bin/sh\nif [ ! -e "${flag}" ]; then touch "${flag}"; echo refused >&2; exit 1; fi\n`);
+    fs.chmodSync(hook, 0o755);
+
+    const result = bump(fx, fx.commits.two);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Push rejected \(attempt 1 of 5\)/);
+    assert.equal(pin(fx), fx.commits.two);
+    assert.match(git(fx.consumerOrigin, "show", `${fx.branch}:.claude/rules/shared.md`), /second/);
+  } finally {
+    cleanup(fx);
+  }
+});
+
 test("starts from the remote tip when the checkout is behind", () => {
   const fx = fixture();
   try {

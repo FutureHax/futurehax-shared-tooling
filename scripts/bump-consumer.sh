@@ -47,7 +47,11 @@ git config user.email "github-actions[bot]@users.noreply.github.com"
 # the content being pinned. Only the rule generator reads them.
 materialize() {
   if [ -e "$SUBMODULE/.git" ]; then
-    git -C "$SUBMODULE" fetch -q "$TOOLING" "$SHA"
+    # Every allowed commit is on main, so fetching main brings it along. A
+    # commit id alone cannot be fetched from a local clone.
+    if ! git -C "$SUBMODULE" cat-file -e "$SHA^{commit}" 2> /dev/null; then
+      git -C "$SUBMODULE" -c protocol.file.allow=always fetch -q "$TOOLING" refs/remotes/origin/main
+    fi
     git -C "$SUBMODULE" checkout -q --detach "$SHA"
   else
     rm -rf "$SUBMODULE"
