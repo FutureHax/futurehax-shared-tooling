@@ -448,8 +448,7 @@ The push uses the workflow's own token, so it does not start the repo's CI. A bu
 
 ## Development
 
-Changes to this repo automatically propagate when consumers run `git submodule update --remote`. A push to `main` also sends a `bump-shared-tooling` dispatch to the repos in the [fleet manifest](#fleet-manifest).
-Tag releases for stability if needed.
+A push to `main` reaches the fleet through [automatic bumps](#automatic-bumps); a repo that is switched off in the manifest is updated by hand, as shown under [Updating](#updating). Releases are tagged `v1.x.y`.
 
 ## License
 
