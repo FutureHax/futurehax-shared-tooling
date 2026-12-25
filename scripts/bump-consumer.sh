@@ -6,8 +6,9 @@
 #
 # Run from the root of the consumer repo. <tooling-checkout> is a full clone of
 # futurehax-shared-tooling with origin/main fetched. [sha] is the commit to pin;
-# without it the tip of origin/main is used. BRANCH names the consumer branch to
-# update (default: GITHUB_REF_NAME).
+# without it the newest release on main is used (the tip of main when there is
+# no release tag). BRANCH names the consumer branch to update (default:
+# GITHUB_REF_NAME).
 #
 # - The commit must be on shared-tooling's main, so a dispatch cannot pin
 #   anything else.
@@ -37,7 +38,8 @@ case "$TOOLING/" in
 esac
 
 if [ -z "$SHA" ]; then
-  SHA="$(git -C "$TOOLING" rev-parse origin/main)"
+  newest="$(git -C "$TOOLING" tag --list 'v[0-9]*' --merged origin/main | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+  SHA="$(git -C "$TOOLING" rev-parse "${newest:-origin/main}^{commit}")"
 fi
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail "not a full commit id: $SHA"
 git -C "$TOOLING" cat-file -e "$SHA^{commit}" 2> /dev/null || fail "$SHA is not a commit in shared-tooling"

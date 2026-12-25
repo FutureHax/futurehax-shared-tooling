@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       sha:
-        description: "The shared-tooling commit to pin. Empty means the tip of main."
+        description: "The shared-tooling commit to pin. Empty means the newest release."
         type: string
         required: false
         default: ""
@@ -27,9 +27,17 @@ jobs:
       - name: Check out the consumer repo
         uses: actions/checkout@v6
 
-      # Kept outside the consumer checkout, which the script resets.
+      # Kept outside the consumer checkout, which the script resets. The
+      # script is run from the newest release, like this workflow at @v1, so a
+      # plain commit on main is never executed here.
       - name: Fetch shared-tooling
-        run: git clone -q https://github.com/FutureHax/futurehax-shared-tooling.git "$RUNNER_TEMP/shared-tooling"
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/FutureHax/futurehax-shared-tooling.git "$RUNNER_TEMP/shared-tooling"
+          cd "$RUNNER_TEMP/shared-tooling"
+          release=$(git tag --list 'v[0-9]*' --merged origin/main | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          git checkout -q --detach "$release"
+          echo "Running the bump script from $release."
 
       - name: Move the pin
         env:

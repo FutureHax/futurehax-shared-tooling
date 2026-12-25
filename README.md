@@ -438,9 +438,11 @@ A release here sends a `bump-shared-tooling` dispatch, with the release commit, 
 
 The dispatch goes out when a merge cuts a release (a `feat` or `fix`, for example), not on every push: `.github/workflows/propagate.yml` runs after each Release run and sends the release commit if that run made one. A docs or chore merge, a change to `fleet.json` included, waits for the next release. To send the latest release again, for example after switching a repo on, run "Propagate to fleet" by hand with `dry-run` off.
 
+Callers use the workflow at `@v1`. The Release workflow points `v1` at each new `v1.x.y` release, and the bump script is run from the newest release too, so a commit on `main` that has not been released is never run in a consumer repo.
+
 The bump:
 
-- pins the dispatched commit, after checking that it is on this repo's `main`. A manual run with no commit pins the tip of `main`
+- pins the dispatched commit, after checking that it is on this repo's `main`. A manual run with no commit pins the newest release
 - keeps the current pin when the dispatched commit is older, since dispatches can arrive out of order
 - regenerates `.claude/rules` in the same commit when the repo has them (see [Agent rules](#agent-rules))
 - commits as `chore(deps)`, so a tooling bump does not cause a release by itself
@@ -450,7 +452,7 @@ The push uses the workflow's own token, so it does not start the repo's CI. A bu
 
 ## Development
 
-A release reaches the fleet through [automatic bumps](#automatic-bumps); a repo that is switched off in the manifest is updated by hand, as shown under [Updating](#updating). Releases are tagged `v1.x.y`.
+A release reaches the fleet through [automatic bumps](#automatic-bumps); a repo that is switched off in the manifest is updated by hand, as shown under [Updating](#updating). Releases are tagged `v1.x.y`, and `v1` follows the newest one.
 
 ## License
 
