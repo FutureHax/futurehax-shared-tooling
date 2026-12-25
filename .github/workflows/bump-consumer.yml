@@ -28,8 +28,22 @@ jobs:
         uses: actions/checkout@v6
 
       # Kept outside the consumer checkout, which the script resets.
-      - name: Fetch shared-tooling
-        run: git clone -q https://github.com/FutureHax/futurehax-shared-tooling.git "$RUNNER_TEMP/shared-tooling"
+      #
+      # The scripts run from the commit of this workflow file, not from the tip
+      # of main. A caller that pins this workflow to a commit therefore pins
+      # every line that runs with its write token. origin/main stays fetched:
+      # the script uses it to check that the commit to pin is on main.
+      - name: Fetch shared-tooling at this workflow's commit
+        env:
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          if ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Could not read this workflow's own commit; refusing to run scripts from an unknown ref."
+            exit 1
+          fi
+          git clone -q https://github.com/FutureHax/futurehax-shared-tooling.git "$RUNNER_TEMP/shared-tooling"
+          git -C "$RUNNER_TEMP/shared-tooling" checkout -q --detach "$WORKFLOW_SHA"
+          echo "Running shared-tooling scripts from $WORKFLOW_SHA"
 
       - name: Move the pin
         env:
