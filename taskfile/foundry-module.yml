@@ -246,18 +246,3 @@ tasks:
           exit 1
         fi
         echo "✓ docs/SPEC.md has all 10 required sections"
-
-  # Devcontainer
-  devcontainer:build:
-    silent: true
-    desc: "Build devcontainer from common + specific"
-    cmds:
-      - git submodule update --init --recursive
-      - node .devcontainer-common/build-devcontainer.js
-
-  devcontainer:update:
-    silent: true
-    desc: "Update devcontainer submodule to latest"
-    cmds:
-      - git submodule update --remote .devcontainer-common
-      - task: devcontainer:build
