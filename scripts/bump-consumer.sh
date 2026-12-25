@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Moves a consumer repo's .shared-tooling submodule to one commit of
+# futurehax-shared-tooling and pushes the change to the consumer's branch.
+#
+#   bump-consumer.sh <tooling-checkout> [sha]
+#
+# Run from the root of the consumer repo. <tooling-checkout> is a full clone of
+# futurehax-shared-tooling with origin/main fetched. [sha] is the commit to pin;
+# without it the tip of origin/main is used. BRANCH names the consumer branch to
+# update (default: GITHUB_REF_NAME).
+#
+# - The commit must be on shared-tooling's main, so a dispatch cannot pin
+#   anything else.
+# - A commit older than the current pin is skipped: dispatches can arrive late.
+# - Generated Claude rules are refreshed in the same commit, because some
+#   Cursor rules are links into the submodule.
+# - When the branch moved meanwhile, the bump is redone on the new tip.
+set -euo pipefail
+
+TOOLING="${1:?usage: bump-consumer.sh <tooling-checkout> [sha]}"
+SHA="${2:-}"
+BRANCH="${BRANCH:-${GITHUB_REF_NAME:-}}"
+SUBMODULE=.shared-tooling
+ATTEMPTS="${BUMP_ATTEMPTS:-5}"
+
+fail() {
+  echo "bump-consumer: $*" >&2
+  exit 1
+}
+
+[ -n "$BRANCH" ] || fail "no branch given (set BRANCH or GITHUB_REF_NAME)"
+TOOLING="$(cd "$TOOLING" && pwd)" || fail "tooling checkout not found"
+
+if [ -z "$SHA" ]; then
+  SHA="$(git -C "$TOOLING" rev-parse origin/main)"
+fi
+[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || fail "not a full commit id: $SHA"
+git -C "$TOOLING" cat-file -e "$SHA^{commit}" 2> /dev/null || fail "$SHA is not a commit in shared-tooling"
+git -C "$TOOLING" merge-base --is-ancestor "$SHA" origin/main || fail "$SHA is not on shared-tooling's main"
+SHORT="${SHA:0:7}"
+
+export HUSKY=0
+git config user.name "github-actions[bot]"
+git config user.email "github-actions[bot]@users.noreply.github.com"
+
+# Puts the submodule's files at the target commit, so links into it resolve to
+# the content being pinned. Only the rule generator reads them.
+materialize() {
+  if [ -e "$SUBMODULE/.git" ]; then
+    git -C "$SUBMODULE" fetch -q "$TOOLING" "$SHA"
+    git -C "$SUBMODULE" checkout -q --detach "$SHA"
+  else
+    rm -rf "$SUBMODULE"
+    git -C "$TOOLING" worktree prune
+    git -C "$TOOLING" worktree add -q --detach "$PWD/$SUBMODULE" "$SHA"
+  fi
+}
+
+attempt=1
+while [ "$attempt" -le "$ATTEMPTS" ]; do
+  git fetch -q origin "$BRANCH"
+  git reset -q --hard FETCH_HEAD
+
+  entry="$(git ls-tree HEAD "$SUBMODULE")"
+  [ "$(echo "$entry" | awk '{print $1}')" = 160000 ] || fail "$SUBMODULE is not a submodule in this repo"
+  current="$(echo "$entry" | awk '{print $3}')"
+
+  target="$SHA"
+  if [ "$current" != "$SHA" ] && git -C "$TOOLING" merge-base --is-ancestor "$SHA" "$current" 2> /dev/null; then
+    echo "The pin (${current:0:7}) is already newer than $SHORT; keeping it."
+    target="$current"
+  fi
+
+  git update-index --cacheinfo "160000,$target,$SUBMODULE"
+
+  if [ -d .claude/rules ] && [ -d .cursor/rules ]; then
+    SHA="$target" materialize
+    node "$TOOLING/scripts/sync-agent-rules.mjs" . --quiet
+    git add -A .claude/rules
+  fi
+
+  if git diff --cached --quiet; then
+    echo "Already up to date at ${target:0:7}."
+    exit 0
+  fi
+
+  if [ "$current" != "$target" ]; then
+    git commit -q -m "chore(deps): update shared-tooling to ${target:0:7}"
+  else
+    git commit -q -m "chore: regenerate Claude rules"
+  fi
+
+  if git push -q origin "HEAD:$BRANCH"; then
+    echo "Pushed to $BRANCH: $(git log -1 --format=%s)"
+    exit 0
+  fi
+  echo "Push rejected (attempt $attempt of $ATTEMPTS); redoing the bump on the new tip."
+  attempt=$((attempt + 1))
+done
+
+fail "could not push after $ATTEMPTS attempts"

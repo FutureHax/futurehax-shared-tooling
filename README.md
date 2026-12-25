@@ -432,6 +432,20 @@ git add .shared-tooling
 git commit -m "chore(deps): update shared-tooling"
 ```
 
+### Automatic bumps
+
+A push to `main` here sends a `bump-shared-tooling` dispatch, with the new commit, to every repo in the [fleet manifest](#fleet-manifest) that has not set `propagate: false`. Each repo answers with `.github/workflows/bump-shared-tooling.yml`, a short caller copied from `templates/bump-shared-tooling.yml`. The work is done here, in `.github/workflows/bump-consumer.yml` and `scripts/bump-consumer.sh`, so a fix lands once for the whole fleet.
+
+The bump:
+
+- pins the dispatched commit, after checking that it is on this repo's `main`. A manual run with no commit pins the tip of `main`
+- keeps the current pin when the dispatched commit is older, since dispatches can arrive out of order
+- regenerates `.claude/rules` in the same commit when the repo has them (see [Agent rules](#agent-rules))
+- commits as `chore(deps)`, so a tooling bump does not cause a release by itself
+- pushes to the repo's default branch, and redoes the bump on the new tip when the branch moved meanwhile
+
+The push uses the workflow's own token, so it does not start the repo's CI. A bump is checked by the next push or pull request in that repo.
+
 ## Development
 
 Changes to this repo automatically propagate when consumers run `git submodule update --remote`. A push to `main` also sends a `bump-shared-tooling` dispatch to the repos in the [fleet manifest](#fleet-manifest).

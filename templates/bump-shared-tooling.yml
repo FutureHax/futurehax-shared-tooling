@@ -1,0 +1,17 @@
+name: Bump shared-tooling
+
+# futurehax-shared-tooling sends this event on each push to its main branch.
+# The shared workflow moves the .shared-tooling submodule to that commit.
+on:
+  repository_dispatch:
+    types: [bump-shared-tooling]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    uses: FutureHax/futurehax-shared-tooling/.github/workflows/bump-consumer.yml@main
+    with:
+      sha: ${{ github.event.client_payload.sha || '' }}

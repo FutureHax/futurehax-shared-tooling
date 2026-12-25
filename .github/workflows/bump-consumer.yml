@@ -1,0 +1,44 @@
+name: Bump shared-tooling in a consumer repo
+
+# Called by each consumer's bump-shared-tooling.yml (see
+# templates/bump-shared-tooling.yml). Moves the consumer's .shared-tooling
+# submodule to the dispatched commit and pushes it to the default branch.
+# The work is done by scripts/bump-consumer.sh.
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: "The shared-tooling commit to pin. Empty means the tip of main."
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    # One bump at a time per repo: a second event waits for the first.
+    concurrency:
+      group: bump-shared-tooling-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - name: Check out the consumer repo
+        uses: actions/checkout@v6
+
+      - name: Check out shared-tooling
+        uses: actions/checkout@v6
+        with:
+          repository: FutureHax/futurehax-shared-tooling
+          ref: main
+          fetch-depth: 0
+          path: .bump-tooling
+          persist-credentials: false
+
+      - name: Move the pin
+        env:
+          TARGET_SHA: ${{ inputs.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: bash .bump-tooling/scripts/bump-consumer.sh .bump-tooling "$TARGET_SHA"
