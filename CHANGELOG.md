@@ -1,3 +1,16 @@
+## What's New in v1.12.1
+
+Internal improvements and stability fixes.
+
+---
+
+## [1.12.1](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.12.0...v1.12.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* run fleet bumps from a release, not from the tip of main ([#33](https://github.com/FutureHax/futurehax-shared-tooling/issues/33)) ([cf60fd3](https://github.com/FutureHax/futurehax-shared-tooling/commit/cf60fd395c3625335bd43c9f9ad44c9ded79726c))
+
 ## What's New in v1.12.0
 
 Internal improvements and stability fixes.
