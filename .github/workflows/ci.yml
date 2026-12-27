@@ -15,7 +15,7 @@ env:
 jobs:
   validate:
     name: Validate shared tooling configs
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v6
 
