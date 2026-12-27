@@ -1,3 +1,16 @@
+## What's New in v1.12.2
+
+Internal improvements and stability fixes.
+
+---
+
+## [1.12.2](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.12.1...v1.12.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **runner:** take runner label from org variable ([#36](https://github.com/FutureHax/futurehax-shared-tooling/issues/36)) ([a445923](https://github.com/FutureHax/futurehax-shared-tooling/commit/a4459235327501f81423de72cd067839f3a8845f))
+
 ## What's New in v1.12.1
 
 Internal improvements and stability fixes.
