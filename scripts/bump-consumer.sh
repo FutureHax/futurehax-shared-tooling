@@ -15,6 +15,8 @@
 # - A commit older than the current pin is skipped: dispatches can arrive late.
 # - Generated Claude rules are refreshed in the same commit, because some
 #   Cursor rules are links into the submodule.
+# - A repo that has Husky hooks but no .husky/pre-push gets the shared one, which
+#   does nothing unless a push asks for it (LOCAL_CI). An existing file is kept.
 # - When the branch moved meanwhile, the bump is redone on the new tip.
 set -euo pipefail
 
@@ -45,6 +47,8 @@ fi
 git -C "$TOOLING" cat-file -e "$SHA^{commit}" 2> /dev/null || fail "$SHA is not a commit in shared-tooling"
 git -C "$TOOLING" merge-base --is-ancestor "$SHA" origin/main || fail "$SHA is not on shared-tooling's main"
 SHORT="${SHA:0:7}"
+
+HOOK_TEMPLATE="$TOOLING/templates/pre-push"
 
 export HUSKY=0
 git config user.name "github-actions[bot]"
@@ -94,6 +98,18 @@ check_rule_sources() {
   done < <(find .cursor/rules -name "*.mdc" -print0)
 }
 
+# Adds the pre-push hook that offers local CI. The pinned commit must have the
+# script it calls. It tolerates a submodule that is not checked out, because a
+# missing file would block every push.
+add_pre_push_hook() {
+  local blob
+  [ -n "$(git ls-tree HEAD .husky/pre-commit)" ] || return 0
+  [ -z "$(git ls-tree HEAD .husky/pre-push)" ] || return 0
+  git -C "$TOOLING" cat-file -e "$1:husky/local-ci.sh" 2> /dev/null || return 0
+  blob="$(git hash-object -w --stdin < "$HOOK_TEMPLATE")"
+  git update-index --add --cacheinfo "100755,$blob,.husky/pre-push"
+}
+
 attempt=1
 while [ "$attempt" -le "$ATTEMPTS" ]; do
   git fetch -q origin "$BRANCH"
@@ -116,6 +132,7 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
   fi
 
   git update-index --cacheinfo "160000,$target,$SUBMODULE"
+  add_pre_push_hook "$target"
 
   if [ -d .claude/rules ] && [ -d .cursor/rules ]; then
     SHA="$target" materialize
@@ -131,8 +148,10 @@ while [ "$attempt" -le "$ATTEMPTS" ]; do
 
   if [ "$current" != "$target" ]; then
     git commit -q -m "chore(deps): update shared-tooling to ${target:0:7}"
-  else
+  elif git diff --cached --quiet -- .husky; then
     git commit -q -m "chore: regenerate Claude rules"
+  else
+    git commit -q -m "chore: add the shared pre-push hook"
   fi
 
   if git push -q origin "HEAD:$BRANCH"; then

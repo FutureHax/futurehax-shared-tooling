@@ -55,6 +55,38 @@ Or use the automated migration script:
 
 Do not add a `.gitleaks.toml` to a project. One without `useDefault = true` loads no rules and passes everything.
 
+## Local CI
+
+Runs a repo's pull request checks on your machine before a push, from the unmodified workflow files, with [act](https://github.com/nektos/act) and Docker. Off unless a push asks for it:
+
+```sh
+LOCAL_CI=1 git push       # run the checks, then let GitHub skip the ones that passed
+LOCAL_CI=check git push   # run the checks only; GitHub runs them again
+```
+
+- **What runs:** `ci.yml` and `doctor.yml`, for the commit being pushed. Uncommitted changes are left out. A failed check stops the push.
+- **What GitHub skips:** a pass is saved in the repo variable `LOCAL_CI_PASSED` as `<workflow>@<commit>`. The shared CI and doctor workflows read it in a job-level `if`, which GitHub evaluates without a runner. The secret scan, pushes to `main`, releases and deploys always run.
+- **What is not saved:** a branch that is behind the default branch, and a workflow with jobs that cannot run here (macOS, Windows). GitHub runs those as usual.
+- **Trust:** anyone who can write repo variables can mark a commit as passed. That is the same group that can push.
+
+Needs Docker, `jq` and a signed-in `gh`. act is downloaded on first use, and the image (`catthehacker/ubuntu:act-latest`) is about 2.4 GB. The jobs get your `gh` token; set `LOCAL_CI_TOKEN` to a token with read access to repos and packages to give them less.
+
+On a machine where another WSL distro runs Docker (the local Actions runners do), the distros share one network. Start Docker without network changes, or it rewrites the other distro's firewall rules:
+
+```sh
+sudo sh -c 'nohup dockerd --bridge=none --iptables=false --ip6tables=false --ip-forward=false >/var/log/dockerd.log 2>&1 &'
+```
+
+### Wiring
+
+[Automatic bumps](#automatic-bumps) add `.husky/pre-push` (from `templates/pre-push`) to every repo that has a `.husky/pre-commit` and no pre-push hook of its own. Repos that call the shared CI and doctor workflows need nothing else. A `ci.yml` with its own jobs needs this on each job that has no `needs`:
+
+```yaml
+if: ${{ github.event_name != 'pull_request' || !contains(vars.LOCAL_CI_PASSED, format('ci@{0}', github.event.pull_request.head.sha)) }}
+```
+
+Use `doctor@{0}` in `doctor.yml`. The doctors report what is missing as `ci.local-ci`.
+
 ## Project Types
 
 ### `foundry-module` (default)
@@ -444,6 +476,7 @@ The bump:
 
 - pins the dispatched commit, after checking that it is on this repo's `main`. A manual run with no commit pins the newest release
 - keeps the current pin when the dispatched commit is older, since dispatches can arrive out of order
+- adds `.husky/pre-push` when the repo has Husky hooks and none (see [Local CI](#local-ci))
 - regenerates `.claude/rules` in the same commit when the repo has them (see [Agent rules](#agent-rules))
 - commits as `chore(deps)`, so a tooling bump does not cause a release by itself
 - pushes to the repo's default branch, and redoes the bump on the new tip when the branch moved meanwhile

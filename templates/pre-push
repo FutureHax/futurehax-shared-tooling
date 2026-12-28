@@ -1,0 +1,4 @@
+# Runs the pull request checks locally when a push asks for it: LOCAL_CI=1 git push
+if [ -x ./.shared-tooling/husky/local-ci.sh ]; then
+  ./.shared-tooling/husky/local-ci.sh "$@"
+fi

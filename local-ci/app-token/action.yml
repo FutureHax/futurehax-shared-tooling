@@ -1,0 +1,23 @@
+name: Local stand-in for actions/create-github-app-token
+description: >-
+  The App private key cannot be read back from GitHub, so local runs replace the
+  mint step with this. It returns the token act was given.
+inputs:
+  app-id: { required: false, description: Ignored }
+  client-id: { required: false, description: Ignored }
+  private-key: { required: false, description: Ignored }
+  owner: { required: false, description: Ignored }
+  repositories: { required: false, description: Ignored }
+  permission-contents: { required: false, description: Ignored }
+outputs:
+  token:
+    description: The token given to act
+    value: ${{ steps.token.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - id: token
+      shell: bash
+      env:
+        TOKEN: ${{ github.token }}
+      run: echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
