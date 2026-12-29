@@ -71,10 +71,12 @@ LOCAL_CI=check git push   # run the checks only; GitHub runs them again
 
 Needs Docker, `jq` and a signed-in `gh`. act is downloaded on first use, and the image (`catthehacker/ubuntu:act-latest`) is about 2.4 GB. The jobs get your `gh` token; set `LOCAL_CI_TOKEN` to a token with read access to repos and packages to give them less.
 
-On a machine where another WSL distro runs Docker (the local Actions runners do), the distros share one network. Start Docker without network changes, or it rewrites the other distro's firewall rules:
+On a machine where another WSL distro runs Docker (the local Actions runners do), the distros share one network. Without the flags below, Docker rewrites the other distro's firewall rules. With them, it deletes the other distro's `docker0` bridge as it starts, and image builds there fail until the bridge is back. Start it only while no runner job is building an image, and put the bridge back right after:
 
-```sh
+```bash
 sudo sh -c 'nohup dockerd --bridge=none --iptables=false --ip6tables=false --ip-forward=false >/var/log/dockerd.log 2>&1 &'
+sleep 5
+ip link show docker0 || sudo sh -c 'ip link add name docker0 type bridge && ip addr add 172.17.0.1/16 brd 172.17.255.255 dev docker0 && ip link set docker0 up'
 ```
 
 ### Wiring
