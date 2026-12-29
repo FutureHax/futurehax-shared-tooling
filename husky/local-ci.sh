@@ -63,14 +63,20 @@ STAND_IN=()
 for ref in v2 v3 fee1f7d63c2ff003460e3d139729b119787bc349; do
   STAND_IN+=(--local-repository "actions/create-github-app-token@$ref=$TOOLING/local-ci/app-token")
 done
+# Older gh versions, such as Ubuntu's 2.45, have no `gh variable get`. On an
+# error `gh api` prints the response body, so only a success is used.
+repo_variable() {
+  local value
+  value="$(gh api "repos/$SLUG/actions/variables/$1" --jq .value 2> /dev/null)" && printf '%s\n' "$value"
+}
 VARS=()
-MODE="$(gh variable get SECRET_SCAN_MODE -R "$SLUG" 2> /dev/null)" && [ -n "$MODE" ] && VARS=(--var "SECRET_SCAN_MODE=$MODE")
+MODE="$(repo_variable SECRET_SCAN_MODE)" && [ -n "$MODE" ] && VARS=(--var "SECRET_SCAN_MODE=$MODE")
 
 # Remembers the passed checks in a repo variable. The shared workflows read it in
 # a job-level `if`, which GitHub evaluates without a runner.
 record() {
   local kept
-  kept="$(gh variable get LOCAL_CI_PASSED -R "$SLUG" 2> /dev/null | grep -E '^[a-z-]+@[0-9a-f]{40}$' | head -n 38)"
+  kept="$(repo_variable LOCAL_CI_PASSED | grep -E '^[a-z-]+@[0-9a-f]{40}$' | head -n 38)"
   printf '%s\n%s\n' "$1" "$kept" | awk 'NF && !seen[$0]++' | gh variable set LOCAL_CI_PASSED -R "$SLUG" > /dev/null
 }
 

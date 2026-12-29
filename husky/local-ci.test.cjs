@@ -40,7 +40,11 @@ function setup({ act = "echo 'Job succeeded'", behind = false, docker = "exit 0"
     `case "$1 $2" in
 "auth token") echo t0ken ;;
 "repo view") echo main ;;
-"variable get") [ "$3" = LOCAL_CI_PASSED ] && cat "$ROOT/variable" 2>/dev/null ;;
+"api repos/FutureHax/demo/actions/variables/SECRET_SCAN_MODE") echo block ;;
+"api repos/FutureHax/demo/actions/variables/LOCAL_CI_PASSED")
+  [ -s "$ROOT/variable" ] || { echo '{"message":"Not Found","status":"404"}'; exit 1; }
+  cat "$ROOT/variable" ;;
+"variable get") echo 'unknown command "get" for "gh variable"' >&2; exit 1 ;;
 "variable set") cat > "$ROOT/variable" ;;
 esac`,
   );
@@ -100,6 +104,7 @@ test("runs the PR checks only and records each pass for this commit", () => {
   assert.equal(runs.length, 2);
   assert.ok(runs.every((a) => a.startsWith("pull_request ")));
   assert.doesNotMatch(f.read("act-args"), /release\.yml/);
+  assert.ok(runs.every((a) => a.includes("--var SECRET_SCAN_MODE=block")));
   assert.equal(f.read("variable"), `ci@${f.sha}\ndoctor@${f.sha}\n`);
 });
 
