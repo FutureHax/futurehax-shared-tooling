@@ -1,3 +1,16 @@
+## What's New in v1.13.0
+
+Internal improvements and stability fixes.
+
+---
+
+# [1.13.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.12.2...v1.13.0) (2026-12-29)
+
+
+### Features
+
+* **local-ci:** run pull request checks before a push ([#38](https://github.com/FutureHax/futurehax-shared-tooling/issues/38)) ([1d87f23](https://github.com/FutureHax/futurehax-shared-tooling/commit/1d87f235c3ce58da930702ca8c11cf617da8de13))
+
 ## What's New in v1.12.2
 
 Internal improvements and stability fixes.
