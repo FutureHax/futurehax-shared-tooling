@@ -413,3 +413,64 @@ test("fails when .shared-tooling is a plain folder", () => {
     cleanup(fx);
   }
 });
+
+/** Puts the local CI script on shared-tooling's main and Husky hooks in the consumer. */
+function hookFixture({ prePush = null, husky = true, script = true } = {}) {
+  const fx = fixture();
+  write(path.join(fx.tooling, "templates", "pre-push"), "shared hook\n");
+  if (script) {
+    const origin = path.join(fx.root, "tooling-origin");
+    write(path.join(origin, "husky", "local-ci.sh"), "#!/bin/bash\n");
+    git(origin, "add", "husky");
+    git(origin, "commit", "-q", "-m", "four");
+    git(fx.tooling, "fetch", "-q", "origin", "main");
+  }
+  if (husky) {
+    write(path.join(fx.consumer, ".husky", "pre-commit"), "own\n");
+    if (prePush) write(path.join(fx.consumer, ".husky", "pre-push"), prePush);
+    git(fx.consumer, "add", "-A");
+    git(fx.consumer, "commit", "-q", "-m", "husky");
+    git(fx.consumer, "push", "-q", "origin", fx.branch);
+  }
+  return fx;
+}
+
+function prePushEntry(fx) {
+  return git(fx.consumerOrigin, "ls-tree", fx.branch, ".husky/pre-push");
+}
+
+test("adds the pre-push hook once to a repo with Husky hooks", () => {
+  const fx = hookFixture();
+  try {
+    assert.equal(bump(fx, "").status, 0);
+    assert.match(prePushEntry(fx), /^100755 /);
+    assert.equal(git(fx.consumerOrigin, "show", `${fx.branch}:.husky/pre-push`), "shared hook");
+    const again = bump(fx, "");
+    assert.match(again.stdout, /Already up to date/);
+  } finally {
+    cleanup(fx);
+  }
+});
+
+test("keeps a repo's own pre-push hook", () => {
+  const fx = hookFixture({ prePush: "own push hook\n" });
+  try {
+    assert.equal(bump(fx, "").status, 0);
+    assert.equal(git(fx.consumerOrigin, "show", `${fx.branch}:.husky/pre-push`), "own push hook");
+  } finally {
+    cleanup(fx);
+  }
+});
+
+test("adds no hook without Husky, or when the pinned commit has no script", () => {
+  for (const options of [{ husky: false }, { script: false }]) {
+    const fx = hookFixture(options);
+    try {
+      const result = bump(fx, "");
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(prePushEntry(fx), "");
+    } finally {
+      cleanup(fx);
+    }
+  }
+});

@@ -39,10 +39,10 @@ jobs:
           echo "All key config files present"
 
       - name: Run release tooling unit tests
-        run: node --test release/*.test.cjs mcp/*.test.cjs secrets/*.test.cjs scripts/*.test.cjs scripts/*.test.mjs
+        run: node --test release/*.test.cjs mcp/*.test.cjs secrets/*.test.cjs scripts/*.test.cjs scripts/*.test.mjs husky/*.test.cjs
 
       - name: Validate fleet manifest
         run: node --test fleet/*.test.cjs
 
       - name: Lint shell scripts
-        run: shellcheck mcp/*.sh secrets/*.sh scripts/doctor-lib.sh scripts/bump-consumer.sh
+        run: shellcheck mcp/*.sh secrets/*.sh scripts/doctor-lib.sh scripts/bump-consumer.sh husky/local-ci.sh local-ci/*.sh
