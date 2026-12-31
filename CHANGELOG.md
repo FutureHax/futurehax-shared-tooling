@@ -1,3 +1,16 @@
+## What's New in v1.14.0
+
+- Added the ability to cancel outdated pull request scans in the secret-scan feature.
+
+---
+
+# [1.14.0](https://github.com/FutureHax/futurehax-shared-tooling/compare/v1.13.0...v1.14.0) (2026-12-31)
+
+
+### Features
+
+* **secret-scan:** cancel outdated pull request scans ([#39](https://github.com/FutureHax/futurehax-shared-tooling/issues/39)) ([94a9d3e](https://github.com/FutureHax/futurehax-shared-tooling/commit/94a9d3e81af9a02bfce3974e5e382c4f2f919098))
+
 ## What's New in v1.13.0
 
 Internal improvements and stability fixes.
