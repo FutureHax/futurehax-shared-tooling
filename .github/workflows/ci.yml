@@ -17,7 +17,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # After a merge, skips tests the pull request already passed on the same code.
+  tested:
+    uses: FutureHax/futurehax-shared-tooling/.github/workflows/already-tested.yml@main
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+
   validate:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
     name: Validate shared tooling configs
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
