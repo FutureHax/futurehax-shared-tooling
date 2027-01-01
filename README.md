@@ -89,6 +89,28 @@ if: ${{ github.event_name != 'pull_request' || !contains(vars.LOCAL_CI_PASSED, f
 
 Use `doctor@{0}` in `doctor.yml`. The doctors report what is missing as `ci.local-ci`.
 
+## Skip repeated tests
+
+A merge to `main` runs the same tests its pull request just passed. `.github/workflows/already-tested.yml` skips them when the merged code is exactly the code that passed:
+
+```yaml
+jobs:
+  tested:
+    uses: FutureHax/futurehax-shared-tooling/.github/workflows/already-tested.yml@main
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+  test:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.skip != 'true' }}
+```
+
+- **Skips when:** the push is the merge of one pull request, its branch already held everything on `main`, and the same workflow passed on it.
+- **Runs when:** anything differs, someone pushed straight to `main`, or a lookup failed. `!cancelled()` matters: without it a failed lookup would skip the tests.
+- **Pull requests:** nothing changes, and no runner is used.
+- **Do not use it on:** releases, deploys, secret scans, jobs that do something only on `main`, or a workflow that others call.
+
 ## Project Types
 
 ### `foundry-module` (default)

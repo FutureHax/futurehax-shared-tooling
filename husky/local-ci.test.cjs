@@ -177,3 +177,69 @@ test("stops with a clear message when Docker is down", () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Docker is not running/);
 });
+
+// scripts/already-tested.sh: skip on main what the pull request already passed.
+function alreadyTested(change = {}, before = "parent") {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "already-tested-"));
+  const api = {
+    "commits/merge": { parents: [{ sha: "parent" }], commit: { tree: { sha: "tree" } } },
+    "commits/merge/pulls": [{ number: 7, merged_at: "2027-01-01", merge_commit_sha: "merge", head: { sha: "head" } }],
+    "compare/parent...head": { behind_by: 0 },
+    "commits/head": { commit: { tree: { sha: "tree" } } },
+    "issues/7/events": [{ event: "labeled" }, { event: "merged" }],
+    "actions/runs": {
+      workflow_runs: [
+        { path: ".github/workflows/ci.yml", created_at: "1", status: "completed", conclusion: "failure" },
+        { path: ".github/workflows/ci.yml", created_at: "2", status: "completed", conclusion: "success" },
+        { path: ".github/workflows/other.yml", created_at: "3", status: "completed", conclusion: "failure" },
+      ],
+    },
+    ...change,
+  };
+  for (const [name, body] of Object.entries(api)) {
+    if (body) fs.writeFileSync(path.join(root, name.replaceAll("/", "_")), JSON.stringify(body));
+  }
+  fs.writeFileSync(
+    path.join(root, "gh"),
+    `#!/bin/bash\nf="\${2#repos/FutureHax/demo/}"; f="\${f%%\\?*}"; f="${root}/\${f//\\//_}"\n[ -f "$f" ] || { echo '{"message":"Not Found"}'; exit 1; }\njq -r "$4" "$f"\n`,
+    { mode: 0o755 },
+  );
+  const output = path.join(root, "output");
+  const r = spawnSync("bash", [path.join(__dirname, "../scripts/already-tested.sh")], {
+    encoding: "utf8",
+    env: {
+      PATH: `${root}:${process.env.PATH}`,
+      GITHUB_REPOSITORY: "FutureHax/demo",
+      GITHUB_SHA: "merge",
+      BEFORE: before,
+      WORKFLOW_REF: "FutureHax/demo/.github/workflows/ci.yml@refs/heads/main",
+      GITHUB_OUTPUT: output,
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return fs.readFileSync(output, "utf8").trim();
+}
+
+test("already-tested skips a merge whose exact code passed on its pull request", () => {
+  assert.equal(alreadyTested(), "skip=true");
+});
+
+test("already-tested runs the tests for anything else", () => {
+  const ci = (status, conclusion) => ({
+    "actions/runs": { workflow_runs: [{ path: ".github/workflows/ci.yml", created_at: "1", status, conclusion }] },
+  });
+  const cases = {
+    "direct push": { "commits/merge/pulls": [] },
+    "branch behind main": { "compare/parent...head": { behind_by: 1 } },
+    "different code": { "commits/head": { commit: { tree: { sha: "other" } } } },
+    "base changed": { "issues/7/events": [{ event: "base_ref_changed" }] },
+    "failed run": ci("completed", "failure"),
+    "unfinished run": ci("in_progress", null),
+    "no run": { "actions/runs": { workflow_runs: [] } },
+  };
+  for (const [name, change] of Object.entries(cases)) assert.equal(alreadyTested(change), "skip=false", name);
+  assert.equal(alreadyTested({}, "older"), "skip=false", "several commits pushed");
+  for (const name of ["commits/merge", "commits/merge/pulls", "compare/parent...head", "commits/head", "issues/7/events", "actions/runs"]) {
+    assert.equal(alreadyTested({ [name]: null }), "skip=false", `failed lookup: ${name}`);
+  }
+});
