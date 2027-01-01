@@ -49,4 +49,4 @@ jobs:
         run: node --test fleet/*.test.cjs
 
       - name: Lint shell scripts
-        run: shellcheck mcp/*.sh secrets/*.sh scripts/doctor-lib.sh scripts/bump-consumer.sh husky/local-ci.sh local-ci/*.sh
+        run: shellcheck mcp/*.sh secrets/*.sh scripts/doctor-lib.sh scripts/bump-consumer.sh scripts/already-tested.sh husky/local-ci.sh local-ci/*.sh

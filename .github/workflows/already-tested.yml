@@ -1,0 +1,41 @@
+name: Already Tested (reusable)
+
+# Lets a push to main skip tests its pull request already passed on the same code.
+# The rules are in scripts/already-tested.sh. See "Skip repeated tests" in the README.
+#
+# On any other event the job is skipped without using a runner, and `skip` stays empty.
+
+on:
+  workflow_call:
+    outputs:
+      skip:
+        description: "'true' when the merged code already passed this workflow on its pull request."
+        value: ${{ jobs.look.outputs.skip }}
+
+jobs:
+  look:
+    name: Look for a passed pull request
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      skip: ${{ steps.look.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: FutureHax/futurehax-shared-tooling
+          ref: main
+          sparse-checkout: scripts/already-tested.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: bash scripts/already-tested.sh
